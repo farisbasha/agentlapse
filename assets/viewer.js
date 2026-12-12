@@ -72,10 +72,24 @@
     for (let i = 0; i < ext.length; i++) h = (h * 31 + ext.charCodeAt(i)) >>> 0;
     return `hsl(${h % 360} 55% 62%)`;
   }
+  /** Mix a #rrggbb colour toward white (dir 1) or black (dir -1). */
+  function tint(/** @type {string} */ hex, /** @type {number} */ amt, /** @type {number} */ dir) {
+    const v = Number.parseInt(hex.slice(1), 16);
+    const target = dir > 0 ? 255 : 0;
+    const ch = (/** @type {number} */ c) => Math.round(c + (target - c) * amt * (dir > 0 ? 1 : 0.6));
+    const r = ch((v >> 16) & 255);
+    const g = ch((v >> 8) & 255);
+    const b = ch(v & 255);
+    return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+  }
   /** @param {Agent} a */
   function agentColor(a) {
     if (a.role === 'human') return theme === 'light' ? '#334155' : HUMAN_COLOR;
-    return /** @type {string} */ (AGENT_COLORS[a.color % AGENT_COLORS.length]);
+    const base = /** @type {string} */ (AGENT_COLORS[a.color % AGENT_COLORS.length]);
+    if (a.role !== 'subagent') return base;
+    // subagents: tints of the parent colour so siblings stay distinguishable
+    const n = Number(a.id.slice(a.id.lastIndexOf('.') + 1)) || 1;
+    return tint(base, [0.35, 0.15, 0.55, 0.25, 0.45][(n - 1) % 5] ?? 0.3, n % 2 ? 1 : -1);
   }
 
   // ---------- time compression ----------
