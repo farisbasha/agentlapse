@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { gifArgs, gifLadder, mp4Args } from '../src/render/ffmpeg.js';
 import { outputPaths, pickUiScale } from '../src/render/index.js';
@@ -72,8 +73,8 @@ describe('export options', () => {
 
   it('maps out + formats to files', () => {
     const p = outputPaths('/tmp/x/demo.mp4', ['mp4', 'gif', 'png']);
-    assert.deepEqual(p, { mp4: '/tmp/x/demo.mp4', gif: '/tmp/x/demo.gif', png: '/tmp/x/demo.png' });
-    assert.equal(outputPaths('/tmp/x/out/', ['gif']).gif, '/tmp/x/out/agentlapse.gif');
+    assert.deepEqual(p, { mp4: resolve('/tmp/x/demo.mp4'), gif: resolve('/tmp/x/demo.gif'), png: resolve('/tmp/x/demo.png') });
+    assert.equal(outputPaths('/tmp/x/out/', ['gif']).gif, join(resolve('/tmp/x/out'), 'agentlapse.gif'));
   });
 });
 

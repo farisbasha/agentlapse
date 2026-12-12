@@ -55,7 +55,9 @@ export function cardOverlayScript(stats: CardStats, theme: 'dark' | 'light'): st
   const p = theme === 'dark' ? PALETTE.dark : PALETTE.light;
   const glow = theme === 'dark' ? 'rgba(140,123,255,0.20)' : 'rgba(140,123,255,0.14)';
   const glow2 = theme === 'dark' ? 'rgba(71,209,255,0.12)' : 'rgba(71,209,255,0.10)';
+  // Captured frames must not depend on wall-clock CSS transitions.
   const css = `
+*,*::before,*::after{transition:none!important;animation:none!important}
 #__al_cards{position:fixed;inset:0;z-index:2147483647;pointer-events:none;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:${p.text};-webkit-font-smoothing:antialiased}
 #__al_cards .c{position:absolute;inset:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.2vmin;padding:7vmin;box-sizing:border-box;text-align:center;
   background:radial-gradient(70vmax 55vmax at 50% 38%,${glow},transparent 62%),radial-gradient(60vmax 50vmax at 70% 85%,${glow2},transparent 60%),${p.bg}}

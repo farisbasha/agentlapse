@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { findChrome } from '../src/render/chrome.js';
 import { findFfmpeg } from '../src/render/ffmpeg.js';
@@ -64,7 +64,7 @@ describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffm
     const progress: number[] = [];
     const a = await render({ ...opts, formats: [...opts.formats], out: join(dir, 'a/out.mp4'), onProgress: (p) => progress.push(p) });
     assert.deepEqual(
-      a.files.map((f) => f.split('/').pop()),
+      a.files.map((f) => basename(f)),
       ['out.gif', 'out.mp4', 'out.png'],
     );
     assert.equal(a.frames, 20);

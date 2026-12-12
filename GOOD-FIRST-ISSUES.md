@@ -28,7 +28,7 @@ The viewer squashes idle gaps longer than 20 minutes to a 90-second beat (`GAP_M
 
 ## 4. Browser detection tests for Linux and Windows
 
-`chromeCandidates()` in `src/render/chrome.ts` lists browser paths per platform, but only macOS is exercised in CI.
+`chromeCandidates()` in `src/render/chrome.ts` lists browser paths per platform, but no test checks those lists. CI only finds whichever browser the runner image happens to ship.
 
 - Add unit tests that call `chromeCandidates('linux', env)` and `chromeCandidates('win32', env)` with fake env values, and check the env overrides come first and Edge/Brave/Chromium are included.
 - Bonus: on Linux, also honour `$CHROME_BIN`, which several CI images set.

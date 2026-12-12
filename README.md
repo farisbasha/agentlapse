@@ -22,7 +22,7 @@
 <p align="center">
   <img alt="agentlapse timelapse of a demo repo: four agent sessions and their subagents build an app over 8 days, compressed to seconds" src=".github/assets/demo-hero.gif" width="800">
 </p>
-<p align="center"><sub>Synthetic demo data (<code>--demo</code>). 4 agent sessions, 20 subagents, 263 files, 8 days → 15 seconds.</sub></p>
+<p align="center"><sub>Synthetic demo data (<code>--demo</code>). 4 agent sessions, 20 subagents, 263 files: 8 days of work in a 15-second GIF.</sub></p>
 
 ## Quick start
 
@@ -39,7 +39,7 @@ Requirements: Node 20+. The HTML view needs nothing else. Video and GIF export a
 
 ## What you see
 
-- **The tree** is your repo as a radial tree: folders are branches, files are dots coloured by what happened to them most recently. Blue is a read, amber an edit, green a new file, red a delete.
+- **The tree** is your repo as a radial tree: folders are branches, and files are dots coloured by language. A file flashes blue when it's read, amber when it's edited, green when it's created and red when it's deleted.
 - **Orbs** are agents. Each session is a bright orb, and each subagent splits off as a smaller one, travelling to the files it touches and leaving a trail.
 - **Rings** spread out when a git commit lands on a file.
 - **The HUD** shows the clock, which agents are live, files touched, edits and lines changed. Long idle gaps (nights, weekends) are compressed so the video never stalls.
