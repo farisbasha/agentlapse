@@ -1139,18 +1139,34 @@
     },
     play: () => setPlaying(true),
     pause: () => setPlaying(false),
-    state: () => ({ progress, playing, speed, zoom, theme, events: N, files: allFiles.length }),
+    state: () => ({ progress, playing, speed, zoom, theme, events: N, files: allFiles.length, selected: selected ? selected.entry.path : null }),
+    /** Screen position (CSS px) of a file node in the last drawn frame, or null. */
+    project(/** @type {string} */ p) {
+      const f = fileByPath.get(p);
+      return f ? { x: lastCx + f.x * lastScale, y: lastCy + f.y * lastScale } : null;
+    },
   };
   /** @type {any} */ (window).agentlapse = api;
 
   // URL hash options: #t=0.5&paused&chrome=0&theme=light&speed=2
-  const hp = new URLSearchParams(location.hash.slice(1));
-  if (hp.has('theme')) theme = hp.get('theme') === 'light' ? 'light' : 'dark';
-  if (hp.get('chrome') === '0' || options.chrome === false) api.setChrome(false);
-  if (hp.has('speed')) speed = Number(hp.get('speed')) || 1;
-  speedBtn.textContent = `${speed}×`;
-  if (hp.has('t')) progress = Math.min(1, Math.max(0, Number(hp.get('t')) || 0));
-  document.documentElement.dataset.theme = theme;
+  function applyHash(/** @type {boolean} */ initial) {
+    const hp = new URLSearchParams(location.hash.slice(1));
+    if (hp.has('theme')) theme = hp.get('theme') === 'light' ? 'light' : 'dark';
+    if (hp.get('chrome') === '0' || options.chrome === false) api.setChrome(false);
+    else if (!initial) api.setChrome(true);
+    if (hp.has('speed')) speed = Number(hp.get('speed')) || 1;
+    speedBtn.textContent = `${speed}×`;
+    if (hp.has('t')) progress = Math.min(1, Math.max(0, Number(hp.get('t')) || 0));
+    document.documentElement.dataset.theme = theme;
+    return hp;
+  }
+  const hp = applyHash(true);
+  window.addEventListener('hashchange', () => {
+    const h = applyHash(false);
+    drawHist();
+    if (h.has('paused')) setPlaying(false);
+    else draw();
+  });
   window.addEventListener('resize', resize);
   resize();
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
