@@ -1,0 +1,2 @@
+{"timestamp":"2026-11-01T09:00:00.000Z","type":"session_meta","payload":{"id":"0000bbbb-0000-7000-8000-000000000003","cwd":"/home/someone/other-project","originator":"codex_cli_rs","source":"cli"}}
+{"timestamp":"2026-11-01T09:00:05.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"ls\"}","call_id":"call_o1"}}

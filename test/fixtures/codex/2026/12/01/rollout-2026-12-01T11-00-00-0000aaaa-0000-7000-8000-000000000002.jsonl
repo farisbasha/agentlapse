@@ -1,0 +1,9 @@
+{"timestamp":"2026-12-01T11:00:00.000Z","type":"session_meta","payload":{"id":"0000aaaa-0000-7000-8000-000000000002","timestamp":"2026-12-01T11:00:00.000Z","cwd":"/tmp/fixture-repo","originator":"codex_cli_rs","cli_version":"0.0.0","source":"cli","model_provider":"openai","base_instructions":"SECRET_PROMPT"}}
+{"timestamp":"2026-12-01T11:00:01.000Z","type":"turn_context","payload":{"turn_id":"t1","cwd":"/tmp/fixture-repo","model":"x"}}
+{"timestamp":"2026-12-01T11:00:02.000Z","type":"event_msg","payload":{"type":"user_message","message":"SECRET_PROMPT add a feature"}}
+{"timestamp":"2026-12-01T11:00:05.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"sed -n 1,40p src/index.ts\",\"workdir\":\"/tmp/fixture-repo\"}","call_id":"call_fx1"}}
+{"timestamp":"2026-12-01T11:00:06.000Z","type":"event_msg","payload":{"type":"exec_command_end","call_id":"call_fx1","cwd":"/tmp/fixture-repo","parsed_cmd":[{"type":"read","cmd":"sed -n 1,40p src/index.ts","name":"index.ts","path":"src/index.ts"}],"stdout":"SECRET_CONTENT","exit_code":0}}
+{"timestamp":"2026-12-01T11:00:07.000Z","type":"event_msg","payload":{"type":"exec_command_end","call_id":"call_fx2","cwd":"/tmp/fixture-repo","parsed_cmd":[{"type":"list_files","cmd":"ls src","path":"src"},{"type":"search","cmd":"rg foo src","query":"foo","path":"src"}],"stdout":"","exit_code":0}}
+{"timestamp":"2026-12-01T11:01:00.000Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"call_fx3","input":"*** Begin Patch\n*** Add File: src/codex/new.ts\n+export const a = 1;\n+export const b = 2;\n*** Update File: src/index.ts\n@@\n-SECRET_OLD\n+SECRET_NEW\n*** Delete File: old/legacy.js\n*** End Patch"}}
+not json at all
+{"timestamp":"2026-12-01T11:02:00.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"SECRET_CMD npm test\"}","call_id":"call_fx4"}}
