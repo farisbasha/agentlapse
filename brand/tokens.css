@@ -1,0 +1,25 @@
+:root {
+  --al-violet: #8C7BFF;
+  --al-cyan: #47D1FF;
+  --al-orb: #EAF8FF;
+  --al-event-read: #4DA3FF;
+  --al-event-edit: #FFB13D;
+  --al-event-create: #34D399;
+  --al-event-delete: #FF5C7A;
+  --al-event-commit: #B98CFF;
+  --al-event-bash: #9AA4B8;
+  --al-bg: #0A0D14;
+  --al-surface: #121724;
+  --al-line: #232A3B;
+  --al-muted: #8A93A8;
+  --al-text: #E8ECF4;
+  --al-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --al-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+[data-theme="light"] {
+  --al-bg: #F7F8FB;
+  --al-surface: #FFFFFF;
+  --al-line: #DDE1EA;
+  --al-muted: #5D6578;
+  --al-text: #111522;
+}
