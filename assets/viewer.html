@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="agentlapse">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>__TITLE__</title>
+<style>
+:root {
+  --bg: #06080d; --bg2: #0c1220; --fg: #e8ecf4; --muted: #8590a6; --faint: #3a4358;
+  --panel: rgba(14, 19, 31, 0.72); --panel-border: rgba(148, 163, 184, 0.14); --accent: #7dd3fc;
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+[data-theme="light"] {
+  --bg: #f4f2ec; --bg2: #ffffff; --fg: #141821; --muted: #5d6576; --faint: #c9cdd6;
+  --panel: rgba(255, 255, 255, 0.78); --panel-border: rgba(20, 24, 33, 0.10); --accent: #0369a1;
+  --shadow: 0 10px 30px rgba(20, 24, 33, 0.10);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#stage.dragging { cursor: grabbing; }
+.panel { position: fixed; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; box-shadow: var(--shadow); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); }
+.hud-tl { top: 18px; left: 18px; padding: 14px 18px 14px 16px; min-width: 230px; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.brand i { width: 8px; height: 8px; border-radius: 50%; background: conic-gradient(#7dd3fc, #f472b6, #facc15, #4ade80, #7dd3fc); box-shadow: 0 0 10px #7dd3fc; display: inline-block; }
+.repo { margin-top: 6px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.clock { margin-top: 2px; font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.badges { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--panel-border); color: var(--muted); }
+.hud-tr { top: 18px; right: 18px; padding: 12px 6px; display: grid; grid-template-columns: repeat(4, auto); }
+.stat { padding: 2px 14px; border-left: 1px solid var(--panel-border); }
+.stat:first-child { border-left: 0; }
+.stat b { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.stat span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+.stat .plus { color: #4ade80; font-size: 13px; } .stat .minus { color: #f87171; font-size: 13px; }
+.legend { left: 18px; bottom: 96px; padding: 12px 14px; max-height: 46vh; overflow: auto; font-size: 12px; min-width: 200px; }
+.legend h4 { margin: 0 0 8px; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-bottom: 12px; }
+.kind, .agent { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.agent { padding: 3px 0; transition: opacity 0.2s; }
+.agent.sub { padding-left: 14px; font-size: 11px; color: var(--muted); }
+.agent.idle { opacity: 0.38; }
+.agent small { color: var(--muted); font-size: 10.5px; margin-left: 4px; }
+.agent em { margin-left: auto; padding-left: 10px; font-style: normal; color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+.bar { left: 50%; transform: translateX(-50%); bottom: 18px; width: min(980px, calc(100% - 36px)); padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+.btn { appearance: none; border: 1px solid var(--panel-border); background: transparent; color: var(--fg); height: 34px; min-width: 34px; border-radius: 10px; font: 600 12px var(--font); cursor: pointer; display: inline-grid; place-items: center; padding: 0 10px; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.play { width: 40px; height: 40px; border-radius: 50%; background: var(--fg); color: var(--bg); border: 0; padding: 0; }
+.play svg { width: 16px; height: 16px; }
+.track { position: relative; flex: none; height: 40px; cursor: pointer; }
+#hist { position: absolute; inset: 0; width: 100%; height: 100%; }
+.times { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+.trackwrap { flex: 1; display: flex; flex-direction: column; }
+.file-card { right: 18px; bottom: 96px; width: 300px; max-height: 50vh; overflow: auto; padding: 14px 16px; font-size: 12px; display: none; }
+.file-card.open { display: block; }
+.file-card .path { font-family: var(--mono); font-size: 12.5px; word-break: break-all; font-weight: 600; }
+.file-card .meta { color: var(--muted); margin: 4px 0 10px; }
+.file-card ol { margin: 0; padding: 0; list-style: none; }
+.file-card li { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--panel-border); font-family: var(--mono); font-size: 11px; }
+.file-card li .when { color: var(--muted); min-width: 92px; }
+.close { position: absolute; top: 8px; right: 8px; height: 24px; min-width: 24px; padding: 0; }
+.hint { position: fixed; right: 22px; top: 92px; font-size: 11px; color: var(--muted); text-align: right; line-height: 1.6; }
+body.nochrome .bar, body.nochrome .legend, body.nochrome .hint, body.nochrome .file-card { display: none !important; }
+@media (max-width: 720px) {
+  .hud-tr { grid-template-columns: repeat(2, auto); row-gap: 8px; }
+  .legend, .hint { display: none; }
+  .hud-tl { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .agent { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Animated timelapse of agents working on the repository"></canvas>
+
+<div class="panel hud-tl">
+  <div class="brand"><i></i>agentlapse</div>
+  <div class="repo" id="repo"></div>
+  <div class="clock" id="clock"></div>
+  <div class="badges" id="badges"></div>
+</div>
+
+<div class="panel hud-tr" aria-live="off">
+  <div class="stat"><b id="s-files">0</b><span>files</span></div>
+  <div class="stat"><b id="s-agents">0</b><span>agents live</span></div>
+  <div class="stat"><b id="s-edits">0</b><span>edits</span></div>
+  <div class="stat"><b><span class="plus" id="s-add">+0</span> <span class="minus" id="s-del">-0</span></b><span>lines</span></div>
+</div>
+
+<div class="panel legend" id="legend">
+  <h4>Activity</h4>
+  <div class="kinds" id="kinds"></div>
+  <h4>Agents</h4>
+  <div id="agents"></div>
+</div>
+
+<div class="hint" id="hint">space play/pause · drag pan · scroll zoom<br>click a file for its history · T theme</div>
+
+<div class="panel file-card" id="file-card" role="dialog" aria-label="File history">
+  <button class="btn close" id="file-close" aria-label="Close">✕</button>
+  <div class="path" id="fc-path"></div>
+  <div class="meta" id="fc-meta"></div>
+  <ol id="fc-list"></ol>
+</div>
+
+<div class="panel bar" id="bar">
+  <button class="btn play" id="play" aria-label="Play"></button>
+  <div class="trackwrap">
+    <div class="track" id="track" role="slider" aria-label="Timeline position" aria-valuemin="0" aria-valuemax="100" tabindex="0"><canvas id="hist"></canvas></div>
+    <div class="times"><span id="t-start"></span><span id="t-now"></span><span id="t-end"></span></div>
+  </div>
+  <button class="btn" id="speed" aria-label="Playback speed">1×</button>
+  <button class="btn" id="theme" aria-label="Toggle theme">◐</button>
+</div>
+
+<script id="agentlapse-options" type="application/json">__OPTIONS__</script>
+<script id="agentlapse-data" type="application/json">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>
