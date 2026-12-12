@@ -35,7 +35,12 @@ export function chromeCandidates(platform: NodeJS.Platform = process.platform, e
   }
   if (platform === 'win32') {
     const bases = [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter((x): x is string => !!x);
-    const rel = ['Google\\Chrome\\Application\\chrome.exe', 'Chromium\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe', 'BraveSoftware\\Brave-Browser\\Application\\brave.exe'];
+    const rel = [
+      'Google\\Chrome\\Application\\chrome.exe',
+      'Chromium\\Application\\chrome.exe',
+      'Microsoft\\Edge\\Application\\msedge.exe',
+      'BraveSoftware\\Brave-Browser\\Application\\brave.exe',
+    ];
     return [...fromEnv, ...bases.flatMap((b) => rel.map((r) => `${b}\\${r}`))];
   }
   const names = ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge', 'brave-browser'];
@@ -72,6 +77,16 @@ function hookExit(): void {
       process.exit(sig === 'SIGINT' ? 130 : 143);
     });
   }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(msg)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 export class Chrome {
@@ -112,6 +127,8 @@ export class Chrome {
       '--mute-audio',
       '--force-color-profile=srgb',
       '--font-render-hinting=none',
+      // Chrome refuses to run sandboxed as root (Docker, some CI images).
+      ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
       'about:blank',
     ];
     hookExit();
@@ -122,7 +139,15 @@ export class Chrome {
       proc.once('spawn', () => resolve());
       proc.once('error', (e) => reject(e));
     });
-    return new Chrome(proc, userDataDir);
+    const chrome = new Chrome(proc, userDataDir);
+    // Handshake: fail clearly instead of hanging if the pipe never answers.
+    try {
+      await withTimeout(chrome.send('Browser.getVersion'), 20_000, `${exe} did not answer on the DevTools pipe`);
+    } catch (e) {
+      await chrome.close();
+      throw e;
+    }
+    return chrome;
   }
 
   private onData(d: Buffer): void {

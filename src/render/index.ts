@@ -187,9 +187,13 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
       const cssH = height / ui;
       const page = await chrome.newPage(cssW, cssH, ui);
       await page.goto(pathToFileURL(htmlPath).href);
-      const hasApi = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 200 && !window.agentlapse; i++) await new Promise(r => setTimeout(r, 25)); if (!window.agentlapse) return false; await window.agentlapse.ready; return true; })()`);
+      const hasApi = await page.evaluate<boolean>(
+        `(async () => { for (let i = 0; i < 200 && !window.agentlapse; i++) await new Promise(r => setTimeout(r, 25)); if (!window.agentlapse) return false; await window.agentlapse.ready; return true; })()`,
+      );
       if (!hasApi) throw new Error('renderer: the scene page does not expose window.agentlapse');
-      await page.evaluate(`(() => { const a = window.agentlapse; a.setChrome && a.setChrome(false); a.setTheme && a.setTheme(${JSON.stringify(theme)}); a.setSize && a.setSize(${cssW}, ${cssH}, ${ui}); return true; })()`);
+      await page.evaluate(
+        `(() => { const a = window.agentlapse; a.setChrome && a.setChrome(false); a.setTheme && a.setTheme(${JSON.stringify(theme)}); a.setSize && a.setSize(${cssW}, ${cssH}, ${ui}); return true; })()`,
+      );
       await page.evaluate(cardOverlayScript(cardStats(options.timeline, schedule.sceneSec, options.title), theme));
       // Let layout and fonts settle once before the first capture.
       await page.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true');

@@ -140,7 +140,10 @@ export function resolveExportOptions(values: ExportFlagValues, defaultOut = 'age
   const theme = (values.theme ?? 'dark') as RenderTheme;
   if (theme !== 'dark' && theme !== 'light') throw new RangeError(`--theme: expected dark or light (got "${values.theme}")`);
   let formats: RenderFormat[] = [];
-  for (const f of (values.format ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+  for (const f of (values.format ?? '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)) {
     const fmt = f === 'poster' ? 'png' : f;
     if (fmt !== 'mp4' && fmt !== 'gif' && fmt !== 'webm' && fmt !== 'png') throw new RangeError(`--format: unknown format "${f}" (mp4, gif, webm, png)`);
     formats.push(fmt);
@@ -151,10 +154,15 @@ export function resolveExportOptions(values: ExportFlagValues, defaultOut = 'age
   if (values.poster) formats.push('png');
   formats = [...new Set(formats)];
   if (formats.length === 0) formats = values.vertical ? [] : ['mp4', 'png'];
-  if (values.aspect !== undefined && !['16:9', '9:16', '1:1'].includes(values.aspect)) throw new RangeError(`--aspect: expected 16:9, 9:16 or 1:1 (got "${values.aspect}")`);
+  if (values.aspect !== undefined && !['16:9', '9:16', '1:1'].includes(values.aspect))
+    throw new RangeError(`--aspect: expected 16:9, 9:16 or 1:1 (got "${values.aspect}")`);
   const aspect = values.aspect as RenderAspect | undefined;
   const gifOnly = formats.length === 1 && formats[0] === 'gif';
-  const size = values.size ? parseSize(values.size) : aspect ? sizeFor(aspect, gifOnly && aspect === '16:9' ? 1280 : undefined) : sizeFor('16:9', gifOnly ? 1280 : undefined);
+  const size = values.size
+    ? parseSize(values.size)
+    : aspect
+      ? sizeFor(aspect, gifOnly && aspect === '16:9' ? 1280 : undefined)
+      : sizeFor('16:9', gifOnly ? 1280 : undefined);
   const durationSec = num('duration', values.duration, 1, 600);
   const fps = num('fps', values.fps, 1, 60);
   const gifMb = num('gif-max-mb', values['gif-max-mb'], 0.5, 100);

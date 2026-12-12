@@ -62,7 +62,7 @@ export const MIN_FPS = 1;
 export const MAX_FPS = 60;
 
 const round4 = (x: number): number => Math.round(x * 10_000) / 10_000;
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 
 /** Smooth ease for fades so the cards do not pop. */
 export function smoothstep(x: number): number {

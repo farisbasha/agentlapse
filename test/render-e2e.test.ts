@@ -30,9 +30,17 @@ const timeline: Timeline = {
     { t: T0 + 3_600_000, agent: 'demo-1', kind: 'edit', path: 'a/b.ts', add: 2, del: 1 },
   ],
   stats: {
-    events: 2, files: 1, agents: 1, subagents: 0, humans: 0, commits: 0,
+    events: 2,
+    files: 1,
+    agents: 1,
+    subagents: 0,
+    humans: 0,
+    commits: 0,
     byKind: { read: 0, edit: 1, create: 1, delete: 0, bash: 0, commit: 0 },
-    linesAdded: 12, linesDeleted: 1, durationMs: 3_600_000, activeMs: 0,
+    linesAdded: 12,
+    linesDeleted: 1,
+    durationMs: 3_600_000,
+    activeMs: 0,
   },
 };
 
@@ -46,7 +54,7 @@ window.agentlapse = { ready: Promise.resolve(), seek(v) { p = v; draw(); }, setS
   setTheme() {}, setChrome() {}, duration() { return 1; } };
 </script></body></html>`;
 
-describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffmpeg (${skip})` : false }, () => {
+describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffmpeg (${skip})` : false, timeout: 180_000 }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'agentlapse-e2e-'));
   after(() => rmSync(dir, { recursive: true, force: true }));
   const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
@@ -55,13 +63,26 @@ describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffm
     const opts = { timeline, formats: ['mp4', 'gif', 'png'] as const, width: 320, durationSec: 2, fps: 10, viewerHtml: SCENE, tmpDir: dir };
     const progress: number[] = [];
     const a = await render({ ...opts, formats: [...opts.formats], out: join(dir, 'a/out.mp4'), onProgress: (p) => progress.push(p) });
-    assert.deepEqual(a.files.map((f) => f.split('/').pop()), ['out.gif', 'out.mp4', 'out.png']);
+    assert.deepEqual(
+      a.files.map((f) => f.split('/').pop()),
+      ['out.gif', 'out.mp4', 'out.png'],
+    );
     assert.equal(a.frames, 20);
     assert.ok(a.captured < 20, 'card holds are reused');
     assert.deepEqual([a.width, a.height], [320, 180]);
     for (const f of a.files) assert.ok(statSync(f).size > 100);
-    assert.equal(readFileSync(a.files[2] as string).subarray(1, 4).toString(), 'PNG');
-    assert.equal(readFileSync(a.files[0] as string).subarray(0, 3).toString(), 'GIF');
+    assert.equal(
+      readFileSync(a.files[2] as string)
+        .subarray(1, 4)
+        .toString(),
+      'PNG',
+    );
+    assert.equal(
+      readFileSync(a.files[0] as string)
+        .subarray(0, 3)
+        .toString(),
+      'GIF',
+    );
     assert.ok(a.gif?.fits);
     assert.equal(progress.at(-1), 1);
     for (let i = 1; i < progress.length; i++) assert.ok((progress[i] ?? 0) >= (progress[i - 1] ?? 0));

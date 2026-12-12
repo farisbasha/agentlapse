@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/agentlapse"><img alt="npm" src="https://img.shields.io/npm/v/agentlapse?color=8C7BFF&label=npm"></a>
+  <a href="https://github.com/farisbasha/agentlapse/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/farisbasha/agentlapse/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D20-47D1FF">
   <img alt="runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-0-34D399">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-FFB13D"></a>

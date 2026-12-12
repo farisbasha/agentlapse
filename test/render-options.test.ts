@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { gifArgs, gifLadder, mp4Args } from '../src/render/ffmpeg.js';
 import { outputPaths, pickUiScale } from '../src/render/index.js';
-import { formatBar } from '../src/render/progress.js';
 import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
+import { formatBar } from '../src/render/progress.js';
 
 describe('export options', () => {
   it('parses sizes', () => {

@@ -24,7 +24,8 @@ export async function runExport(timeline: Timeline, values: ExportFlagValues & {
   }
   for (const plan of plans) {
     const bar = values.quiet ? undefined : createProgressBar();
-    if (!values.quiet) io.err(`agentlapse: ${plan.formats.join(' + ')} at ${plan.width}x${plan.height}${timeline.meta.privacy.hashedPaths ? ' · paths hashed' : ''}`);
+    if (!values.quiet)
+      io.err(`agentlapse: ${plan.formats.join(' + ')} at ${plan.width}x${plan.height}${timeline.meta.privacy.hashedPaths ? ' · paths hashed' : ''}`);
     try {
       const res = await render({
         timeline,
@@ -42,7 +43,8 @@ export async function runExport(timeline: Timeline, values: ExportFlagValues & {
         ...(bar && { onProgress: bar.update }),
       });
       bar?.done();
-      if (res.gif && !res.gif.fits) io.err(`agentlapse: warning: GIF is ${mb(res.gif.bytes)}, over the budget even at the smallest settings; try --duration 10`);
+      if (res.gif && !res.gif.fits)
+        io.err(`agentlapse: warning: GIF is ${mb(res.gif.bytes)}, over the budget even at the smallest settings; try --duration 10`);
       for (const f of res.files) io.out(f);
     } catch (e) {
       bar?.done();

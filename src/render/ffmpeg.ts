@@ -92,21 +92,7 @@ export function mp4Args(dir: string, fps: number, out: string, opts: { crf?: num
 }
 
 export function webmArgs(dir: string, fps: number, out: string): string[] {
-  return [
-    ...frameInput(dir, fps),
-    '-c:v',
-    'libvpx-vp9',
-    '-crf',
-    '30',
-    '-b:v',
-    '0',
-    '-row-mt',
-    '1',
-    '-pix_fmt',
-    'yuv420p',
-    ...BITEXACT,
-    out,
-  ];
+  return [...frameInput(dir, fps), '-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', ...BITEXACT, out];
 }
 
 /** One rung of the GIF size ladder. */
