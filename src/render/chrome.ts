@@ -266,9 +266,9 @@ export class Page {
     return r.result.value as T;
   }
 
-  /** PNG screenshot of the viewport. */
+  /** PNG screenshot of the viewport (lossless; optimizeForSpeed only lowers zlib effort). */
   async screenshot(): Promise<Buffer> {
-    const { data } = await this.send<{ data: string }>('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    const { data } = await this.send<{ data: string }>('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, optimizeForSpeed: true });
     return Buffer.from(data, 'base64');
   }
 }
