@@ -7,7 +7,8 @@
  *   const plans = resolveExportOptions(values);   // one RenderOptions-like plan per output
  *
  * Flags: --gif --mp4 --webm --poster --vertical, --size, --duration, --fps,
- * --theme, --title, --no-cards, --gif-max-mb, --out.
+ * --theme, --title, --no-cards, --gif-max-mb, --out (and the list forms
+ * --format mp4,gif and --aspect 9:16).
  */
 import type { RenderAspect, RenderFormat, RenderTheme } from './index.js';
 
@@ -74,7 +75,7 @@ function checkDims(w: number, h: number, input: string): void {
   }
 }
 
-/** node:util parseArgs option config for the export flags. */
+/** node:util parseArgs option config for the export-only flags (--out, --theme and --title are shared CLI flags). */
 export const EXPORT_FLAGS = {
   gif: { type: 'boolean' },
   mp4: { type: 'boolean' },
@@ -84,11 +85,8 @@ export const EXPORT_FLAGS = {
   size: { type: 'string' },
   duration: { type: 'string' },
   fps: { type: 'string' },
-  theme: { type: 'string' },
-  title: { type: 'string' },
   'no-cards': { type: 'boolean' },
   'gif-max-mb': { type: 'string' },
-  out: { type: 'string', short: 'o' },
 } as const;
 
 export interface ExportFlagValues {
@@ -105,6 +103,10 @@ export interface ExportFlagValues {
   'no-cards'?: boolean;
   'gif-max-mb'?: string;
   out?: string;
+  /** Legacy list form: "mp4,gif,webm,png". */
+  format?: string;
+  /** Legacy: "16:9", "9:16" or "1:1". */
+  aspect?: string;
   [k: string]: unknown;
 }
 
@@ -138,12 +140,21 @@ export function resolveExportOptions(values: ExportFlagValues, defaultOut = 'age
   const theme = (values.theme ?? 'dark') as RenderTheme;
   if (theme !== 'dark' && theme !== 'light') throw new RangeError(`--theme: expected dark or light (got "${values.theme}")`);
   let formats: RenderFormat[] = [];
+  for (const f of (values.format ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+    const fmt = f === 'poster' ? 'png' : f;
+    if (fmt !== 'mp4' && fmt !== 'gif' && fmt !== 'webm' && fmt !== 'png') throw new RangeError(`--format: unknown format "${f}" (mp4, gif, webm, png)`);
+    formats.push(fmt);
+  }
   if (values.mp4) formats.push('mp4');
   if (values.gif) formats.push('gif');
   if (values.webm) formats.push('webm');
   if (values.poster) formats.push('png');
+  formats = [...new Set(formats)];
   if (formats.length === 0) formats = values.vertical ? [] : ['mp4', 'png'];
-  const size = values.size ? parseSize(values.size) : formats.length === 1 && formats[0] === 'gif' ? sizeFor('16:9', 1280) : sizeFor('16:9');
+  if (values.aspect !== undefined && !['16:9', '9:16', '1:1'].includes(values.aspect)) throw new RangeError(`--aspect: expected 16:9, 9:16 or 1:1 (got "${values.aspect}")`);
+  const aspect = values.aspect as RenderAspect | undefined;
+  const gifOnly = formats.length === 1 && formats[0] === 'gif';
+  const size = values.size ? parseSize(values.size) : aspect ? sizeFor(aspect, gifOnly && aspect === '16:9' ? 1280 : undefined) : sizeFor('16:9', gifOnly ? 1280 : undefined);
   const durationSec = num('duration', values.duration, 1, 600);
   const fps = num('fps', values.fps, 1, 60);
   const gifMb = num('gif-max-mb', values['gif-max-mb'], 0.5, 100);

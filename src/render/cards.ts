@@ -38,7 +38,7 @@ export function cardStats(tl: Timeline, sceneSec: number, title?: string): CardS
     ...(s.subagents ? [{ value: compact(s.subagents), label: s.subagents === 1 ? 'subagent' : 'subagents' }] : []),
     { value: compact(s.files), label: 'files touched' },
     { value: compact(edits), label: 'edits' },
-    ...(s.linesAdded || s.linesDeleted ? [{ value: `+${compact(s.linesAdded)}`, label: `−${compact(s.linesDeleted)} lines` }] : []),
+    ...(s.linesAdded ? [{ value: `+${compact(s.linesAdded)}`, label: 'lines added' }] : []),
     ...(s.commits ? [{ value: compact(s.commits), label: s.commits === 1 ? 'commit' : 'commits' }] : []),
   ];
   const secs = Math.max(1, Math.round(sceneSec));
@@ -66,7 +66,7 @@ export function cardOverlayScript(stats: CardStats, theme: 'dark' | 'light'): st
 #__al_cards .it{min-width:22vmin;padding:2.6vmin 3vmin;border-radius:2.4vmin;background:${p.surface};border:.25vmin solid ${p.line};box-sizing:border-box}
 #__al_cards .v{font-size:6.4vmin;font-weight:700;letter-spacing:-0.02em;line-height:1;font-variant-numeric:tabular-nums}
 #__al_cards .l{margin-top:1.1vmin;font-size:2.4vmin;color:${p.muted};font-weight:500}
-#__al_cards .ratio{font-size:4.4vmin;font-weight:650;letter-spacing:-0.01em;background:linear-gradient(90deg,${PALETTE.violet},${PALETTE.cyan});-webkit-background-clip:text;background-clip:text;color:transparent}
+#__al_cards .ratio{font-size:6.6vmin;font-weight:700;letter-spacing:-0.01em;background:linear-gradient(90deg,${PALETTE.violet},${PALETTE.cyan});-webkit-background-clip:text;background-clip:text;color:transparent}
 #__al_cards .foot{display:flex;flex-direction:column;align-items:center;gap:1.4vmin;margin-top:1vmin}
 #__al_cards .foot svg{height:6.2vmin;width:auto;display:block}
 #__al_cards .made{font-size:2.5vmin;color:${p.muted}}
