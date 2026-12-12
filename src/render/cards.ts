@@ -60,7 +60,7 @@ export function cardOverlayScript(stats: CardStats, theme: 'dark' | 'light'): st
 #__al_cards .c{position:absolute;inset:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.2vmin;padding:7vmin;box-sizing:border-box;text-align:center;
   background:radial-gradient(70vmax 55vmax at 50% 38%,${glow},transparent 62%),radial-gradient(60vmax 50vmax at 70% 85%,${glow2},transparent 60%),${p.bg}}
 #__al_cards .mark svg{width:19vmin;height:19vmin;display:block}
-#__al_cards h1{margin:0;font-size:8.2vmin;line-height:1.05;font-weight:700;letter-spacing:-0.025em;max-width:88vw;overflow-wrap:anywhere}
+#__al_cards h1{margin:0;font-size:8.2vmin;line-height:1.05;font-weight:700;letter-spacing:-0.025em;max-width:88vw;overflow-wrap:anywhere;text-wrap:balance}
 #__al_cards .sub{font-size:3.3vmin;color:${p.muted};font-weight:500;letter-spacing:.005em}
 #__al_cards .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:2.4vmin;max-width:min(150vmin,92vw)}
 #__al_cards .it{min-width:22vmin;padding:2.6vmin 3vmin;border-radius:2.4vmin;background:${p.surface};border:.25vmin solid ${p.line};box-sizing:border-box}
