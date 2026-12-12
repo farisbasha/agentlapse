@@ -1,21 +1,28 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 
-/** Absolute spellings of a repo root: as given and its realpath (deduped, no trailing slash). */
+/** Forward-slash, normalized form of any absolute or relative path (Windows logs included). */
+export function toSlash(p: string): string {
+  const s = path.posix.normalize(p.replace(/\\/g, '/'));
+  return s.length > 1 && s.endsWith('/') && !/^[a-zA-Z]:\/$/.test(s) ? s.slice(0, -1) : s;
+}
+
+/** Absolute in POSIX ("/x") or Windows ("C:/x", "C:\\x", "\\\\server\\share") form. */
+export function isAbsoluteAny(p: string): boolean {
+  return p.startsWith('/') || p.startsWith('\\') || /^[a-zA-Z]:[\\/]/.test(p);
+}
+
+/** Absolute spellings of a repo root: as given and its realpath (deduped, forward slashes, no trailing slash). */
 export function rootSpellings(root: string): string[] {
   const out = new Set<string>();
-  const abs = stripSlash(path.resolve(root));
-  out.add(abs);
+  const abs = path.resolve(root);
+  out.add(toSlash(abs));
   try {
-    out.add(stripSlash(realpathSync(abs)));
+    out.add(toSlash(realpathSync(abs)));
   } catch {
     // root may not exist (tests); keep the given spelling
   }
   return [...out];
-}
-
-function stripSlash(p: string): string {
-  return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
 }
 
 const WORKTREE_RE = /^\.claude\/worktrees\/[^/]+\/(.+)$/;
@@ -27,13 +34,10 @@ const WORKTREE_RE = /^\.claude\/worktrees\/[^/]+\/(.+)$/;
  */
 export function toRepoPath(file: string, roots: string[], cwd?: string): string | undefined {
   if (!file) return undefined;
-  let abs = file;
-  if (!path.isAbsolute(abs)) {
-    if (!cwd) return undefined;
-    abs = path.resolve(cwd, abs);
-  } else {
-    abs = path.normalize(abs);
-  }
+  let abs: string;
+  if (isAbsoluteAny(file)) abs = toSlash(file);
+  else if (cwd && isAbsoluteAny(cwd)) abs = toSlash(`${toSlash(cwd)}/${file}`);
+  else return undefined;
   for (const root of roots) {
     if (abs === root) return undefined;
     if (abs.startsWith(`${root}/`)) {
@@ -50,8 +54,21 @@ export function toRepoPath(file: string, roots: string[], cwd?: string): string 
 /** True if `dir` is the repo root or inside it. */
 export function isInside(dir: string | undefined, roots: string[]): boolean {
   if (!dir) return false;
-  const abs = path.normalize(dir);
+  const abs = toSlash(dir);
   return roots.some((r) => abs === r || abs.startsWith(`${r}/`));
+}
+
+/**
+ * Substrings that a raw JSONL line must contain to possibly mention the repo:
+ * the forward-slash root and, for Windows logs, its JSON-escaped backslash form.
+ */
+export function prefilterNeedles(roots: string[]): string[] {
+  const out = new Set<string>();
+  for (const r of roots) {
+    out.add(r);
+    if (/^[a-zA-Z]:\//.test(r)) out.add(r.replace(/\//g, '\\\\'));
+  }
+  return [...out];
 }
 
 /** Claude Code's project-dir encoding of a cwd: every non-alphanumeric char becomes "-". */

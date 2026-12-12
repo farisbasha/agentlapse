@@ -12,6 +12,8 @@ export interface RawAgent {
   parentKey?: string;
   /** Subagent type (e.g. "Explore"); a tool/agent type name, never prompt text. */
   type?: string;
+  /** True when `type` is a built-in agent type (safe to show in hashed mode). Custom names may carry project names. */
+  typeBuiltIn?: boolean;
 }
 
 export interface RawEvent {
@@ -44,6 +46,8 @@ export interface ReaderContext {
   /** Scan every project dir instead of the ones related to the repo (Claude only). */
   allProjects?: boolean;
   /** Override log locations (tests, unusual setups). */
+  /** Called while scanning (files done / total) so CLIs can show progress. */
+  onProgress?: (source: 'claude' | 'codex', done: number, total: number) => void;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
 }

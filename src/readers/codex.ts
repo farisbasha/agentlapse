@@ -16,7 +16,7 @@ import { readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { isInside, toRepoPath } from '../util/paths.js';
+import { isInside, prefilterNeedles, toRepoPath } from '../util/paths.js';
 import { parseApplyPatch, rmTargets } from './shell.js';
 import { emptyResult, type RawEvent, type ReaderContext, type ReaderResult } from './types.js';
 
@@ -66,6 +66,7 @@ export async function readCodexFile(file: string, ctx: ReaderContext, out: Reade
   let cwd: string | undefined;
   let sessionInRepo = false;
   const events: RawEvent[] = [];
+  const needles = prefilterNeedles(ctx.roots);
   const push = (ev: Omit<RawEvent, 'agentKey'>) => events.push({ ...ev, agentKey: key });
 
   const patchEvents = (text: string, t: number, dir: string | undefined) => {
@@ -80,7 +81,7 @@ export async function readCodexFile(file: string, ctx: ReaderContext, out: Reade
   for await (const raw of rl) {
     const isMetaLine = first || raw.includes('"turn_context"');
     first = false;
-    if (!sessionInRepo && !isMetaLine && !ctx.roots.some((r) => raw.includes(r))) continue;
+    if (!sessionInRepo && !isMetaLine && !needles.some((r) => raw.includes(r))) continue;
     let line: CodexLine;
     try {
       line = JSON.parse(raw) as CodexLine;
@@ -158,7 +159,10 @@ export async function readCodex(ctx: ReaderContext): Promise<ReaderResult> {
     out.notes.push('codex: no session files in range');
     return out;
   }
-  for (const f of files) await readCodexFile(f, ctx, out);
+  for (let i = 0; i < files.length; i++) {
+    await readCodexFile(files[i] as string, ctx, out);
+    if (ctx.onProgress && (i % 25 === 24 || i === files.length - 1)) ctx.onProgress('codex', i + 1, files.length);
+  }
   out.notes.push(`codex: scanned ${files.length} session file(s), ${out.events.length} event(s) in this repo`);
   return out;
 }

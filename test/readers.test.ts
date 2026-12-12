@@ -6,7 +6,7 @@ import { readCodex } from '../src/readers/codex.js';
 import { parseGitLog } from '../src/readers/git.js';
 import { countHunks, lineCount, parseApplyPatch, rmTargets } from '../src/readers/shell.js';
 import type { ReaderContext } from '../src/readers/types.js';
-import { encodeClaudeProjectDir, extOf, toRepoPath } from '../src/util/paths.js';
+import { encodeClaudeProjectDir, extOf, prefilterNeedles, toRepoPath } from '../src/util/paths.js';
 import { FIXTURE_ROOT, FIXTURES } from './helpers.js';
 
 const ctx = (extra: Partial<ReaderContext> = {}): ReaderContext => ({
@@ -100,6 +100,13 @@ test('path helpers', () => {
   assert.equal(toRepoPath('/r/repo/.git/HEAD', roots), undefined);
   assert.equal(toRepoPath('/r/repo/.claude/worktrees/w1/src/a.ts', roots), 'src/a.ts');
   assert.equal(encodeClaudeProjectDir('/Users/a.b/my_repo'), '-Users-a-b-my-repo');
+  // Windows-style log paths
+  const win = ['C:/work/repo'];
+  assert.equal(toRepoPath('C:\\work\\repo\\src\\a.ts', win), 'src/a.ts');
+  assert.equal(toRepoPath('src\\b.ts', win, 'C:\\work\\repo'), 'src/b.ts');
+  assert.equal(toRepoPath('D:\\other\\a.ts', win), undefined);
+  assert.deepEqual(prefilterNeedles(win), ['C:/work/repo', 'C:\\\\work\\\\repo']);
+  assert.equal(encodeClaudeProjectDir('C:/work/repo'), encodeClaudeProjectDir('C:\\work\\repo'));
   assert.equal(extOf('src/App.TSX'), 'tsx');
   assert.equal(extOf('.env'), '');
   assert.equal(extOf('Makefile'), '');

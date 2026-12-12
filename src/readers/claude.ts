@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { EventKind } from '../timeline/schema.js';
-import { encodeClaudeProjectDir, extOf, isInside, toRepoPath } from '../util/paths.js';
+import { encodeClaudeProjectDir, extOf, isInside, prefilterNeedles, toRepoPath } from '../util/paths.js';
 import { countHunks, lineCount, rmTargets } from './shell.js';
 import { emptyResult, type RawAgent, type RawEvent, type ReaderContext, type ReaderResult } from './types.js';
 
@@ -83,13 +83,13 @@ async function listSessionFiles(projectDir: string, notBefore?: number): Promise
   return out;
 }
 
-async function readSubagentType(metaFile?: string): Promise<string | undefined> {
+async function readSubagentType(metaFile?: string): Promise<{ type: string; builtIn: boolean } | undefined> {
   if (!metaFile) return undefined;
   try {
-    const meta = JSON.parse(await readFile(metaFile, 'utf8')) as { agentType?: unknown };
+    const meta = JSON.parse(await readFile(metaFile, 'utf8')) as { agentType?: unknown; isBuiltIn?: unknown };
     const t = meta.agentType;
     // agentType is a short identifier ("Explore", "general-purpose"); guard against anything long.
-    return typeof t === 'string' && t.length <= 60 && !/\s{2,}|\n/.test(t) ? t : undefined;
+    return typeof t === 'string' && t.length <= 60 && !/\s{2,}|\n/.test(t) ? { type: t, builtIn: meta.isBuiltIn === true } : undefined;
   } catch {
     return undefined;
   }
@@ -129,13 +129,17 @@ interface ToolResult {
   is_error?: boolean;
 }
 
-/** Parse one transcript file. Exported for tests. */
-export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: ReaderResult): Promise<void> {
+/**
+ * Parse one transcript file. `seenToolIds` dedupes tool uses that resumed or
+ * forked sessions copy into several files. Exported for tests.
+ */
+export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: ReaderResult, seenToolIds = new Set<string>()): Promise<void> {
   const sessionKey = `claude:${sf.sessionId}`;
   const ownKey = sf.agentId ? `${sessionKey}/${sf.agentId}` : sessionKey;
   const agents = new Map<string, RawAgent>();
   const subType = sf.agentId ? await readSubagentType(sf.metaFile) : undefined;
   const pending = new Map<string, RawEvent[]>();
+  const needles = prefilterNeedles(ctx.roots);
   const events: RawEvent[] = [];
   const dropped = new Set<RawEvent>();
 
@@ -151,7 +155,10 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
       const a: RawAgent = { key, source: 'claude', role };
       if (role === 'subagent') {
         a.parentKey = sessionKey;
-        if (key === ownKey && subType) a.type = subType;
+        if (key === ownKey && subType) {
+          a.type = subType.type;
+          a.typeBuiltIn = subType.builtIn;
+        }
       }
       agents.set(key, a);
     }
@@ -161,7 +168,7 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
   const rl = createInterface({ input: createReadStream(sf.file, { encoding: 'utf8' }), crlfDelay: Number.POSITIVE_INFINITY });
   for await (const raw of rl) {
     // Cheap prefilter: only parse lines that mention the repo, or that may carry an error result for a pending tool use.
-    const mentions = ctx.roots.some((r) => raw.includes(r));
+    const mentions = needles.some((r) => raw.includes(r));
     if (!mentions && !(pending.size > 0 && raw.includes('"tool_result"'))) continue;
     let line: Line;
     try {
@@ -177,6 +184,10 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
     if (line.type === 'assistant' && Number.isFinite(t)) {
       for (const c of content as ToolUse[]) {
         if (c?.type !== 'tool_use' || typeof c.name !== 'string') continue;
+        if (typeof c.id === 'string') {
+          if (seenToolIds.has(c.id)) continue;
+          seenToolIds.add(c.id);
+        }
         const input = c.input && typeof c.input === 'object' ? c.input : {};
         const evs: RawEvent[] = [];
         const spec = PATH_TOOLS[c.name];
@@ -270,11 +281,18 @@ export async function readClaude(ctx: ReaderContext): Promise<ReaderResult> {
   // Sessions started in the home directory often work in repos elsewhere, so include it too.
   const home = encodeClaudeProjectDir(os.homedir());
   const selected = ctx.allProjects ? dirs : dirs.filter((d) => d === home || isRelatedProjectDir(d, ctx.roots));
-  let files = 0;
+  const all: SessionFile[] = [];
   for (const d of selected) {
     const list = await listSessionFiles(path.join(projectsDir, d), ctx.notBefore);
-    files += list.length;
-    for (const sf of list) await readClaudeFile(sf, ctx, out);
+    // Main sessions first: forked subagents replay their parent's tool uses, which belong to the parent.
+    list.sort((x, y) => Number(!!x.agentId) - Number(!!y.agentId) || (x.file < y.file ? -1 : 1));
+    all.push(...list);
+  }
+  const files = all.length;
+  const seenToolIds = new Set<string>();
+  for (let i = 0; i < all.length; i++) {
+    await readClaudeFile(all[i] as SessionFile, ctx, out, seenToolIds);
+    if (ctx.onProgress && (i % 25 === 24 || i === all.length - 1)) ctx.onProgress('claude', i + 1, files);
   }
   // A session may appear twice (parent pushed for a subagent, then its own file); dedupe.
   const seen = new Map<string, RawAgent>();

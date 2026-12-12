@@ -1,0 +1,1 @@
+{"type":"assistant","timestamp":"2026-12-01T10:00:05.000Z","sessionId":"11111111-aaaa-4bbb-8ccc-000000000001","agentId":"afork00000000000002","cwd":"/tmp/fixture-repo","isSidechain":true,"message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_fx01","name":"Read","input":{"file_path":"/tmp/fixture-repo/src/index.ts"}}]}}
