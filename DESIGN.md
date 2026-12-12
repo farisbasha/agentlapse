@@ -55,9 +55,10 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
 - Repo matching:
   - An event belongs to the repo when its absolute file path (after realpath) is under the repo root.
   - Paths under `<repo>/.claude/worktrees/<name>/` are folded back to the repo.
-  - `bash` events count when the line's `cwd` is inside the repo.
+  - `bash` events count when the line's `cwd` is inside the repo, or when the command mentions the repo root. The check is a substring match only, and the command text is never stored.
 - Discovery:
-  - By default, the reader scans project dirs whose sessions have a `cwd` equal to, above or below the repo root. A session started in `~` often edits repos elsewhere.
+  - By default, the reader scans the project dirs for the repo itself, its ancestors, its descendants (subdirs and worktrees) and the home directory, since a session started in `~` often edits repos elsewhere. `--all-projects` scans every dir.
+  - A subagent whose parent session never touched the repo is promoted to a top-level agent, and it keeps its `type`.
   - Files modified before the repo's first commit (or before `--since`) are skipped.
   - Each line is only `JSON.parse`d if it contains the repo root string. This cheap prefilter matters because logs can be many GB.
 
@@ -81,7 +82,7 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
 
 `agentlapse view` writes one self-contained HTML file: inline JS and CSS, a 2D canvas, no CDN and no network.
 
-- **Layout:** a deterministic radial tree. Directory angles are proportional to subtree weight, and files sit in a sunflower spiral around their directory. The layout is computed once from the final tree, and nodes fade in at `first` and fade out at `deleted`, so positions are stable while scrubbing.
+- **Layout:** a deterministic radial tree. Each subtree gets a wedge proportional to weight^0.8, its radius grows with depth, and files sit in a sunflower spiral around their directory. The camera fits the smoothed bounding box of the files visible so far. The layout is computed once from the final tree, and nodes fade in at `first` and fade out at `deleted`, so positions are stable while scrubbing.
 - **Scene:** scene state is a pure function of the playback position. Idle gaps longer than 20 minutes are compressed to a fixed beat. An agent orb is placed by interpolating between its consecutive file events, and its trail is sampled from earlier positions. File heat decays from recent events: read is blue, edit amber, create green, delete red. A commit sends a ring out from each file it touches.
 - **Controls:** play/pause, scrub with an activity histogram, speed (0.5x to 8x), zoom/pan, click a file to see its history, dark/light theme, and a legend plus stats.
 
@@ -91,7 +92,8 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
   - `setSize(w, h)`, `setTheme('dark' | 'light')`, `setChrome(false)` (hides the controls and keeps the HUD), `duration()`.
   - `ready`: a Promise.
 - URL hash options: `#t=0.42&paused&chrome=0&theme=light`.
-- A headless browser can drive frames deterministically with `buildViewerHtml(timeline, opts)` from `src/view/build.ts`.
+- A headless browser can drive frames deterministically with `buildViewerHtml(timeline, { theme, title, durationSec, chrome, autoplay })` from `src/view/build.ts`.
+- Playback is compressed. Event gaps longer than 20 minutes become 90 seconds of virtual time, and 1x playback lasts 30 to 150 seconds, depending on the event count.
 
 ## CLI
 

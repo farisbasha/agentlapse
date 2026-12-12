@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+        if: matrix.os == 'ubuntu-latest'
+      - run: npm run typecheck
+      - run: npm test
+
+  package:
+    name: Package contents + npx smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm pack
+      - name: Tarball ships the build and the viewer
+        run: |
+          set -euo pipefail
+          tar -tzf agentlapse-*.tgz > files.txt
+          for f in package/dist/src/cli.js package/dist/src/timeline/schema.js package/assets/viewer.html package/assets/viewer.js package/LICENSE; do
+            grep -qx "$f" files.txt || { echo "missing $f"; exit 1; }
+          done
+          if grep -q 'package/test/' files.txt; then echo "tests leaked into the package"; exit 1; fi
+      - name: Installed bin works (demo + stats)
+        run: |
+          set -euo pipefail
+          mkdir smoke && cd smoke && npm init -y >/dev/null
+          npm install ../agentlapse-*.tgz
+          npx agentlapse --version
+          npx agentlapse stats --demo
+          npx agentlapse demo --out demo.html
+          test -s demo.html
