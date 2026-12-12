@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { gifArgs, gifLadder, mp4Args } from '../src/render/ffmpeg.js';
+import { outputPaths } from '../src/render/index.js';
+import { formatBar } from '../src/render/progress.js';
+import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
+
+describe('export options', () => {
+  it('parses sizes', () => {
+    assert.deepEqual(parseSize('1080p'), { width: 1920, height: 1080, aspect: '16:9' });
+    assert.deepEqual(parseSize('vertical'), { width: 1080, height: 1920, aspect: '9:16' });
+    assert.deepEqual(parseSize('1280x720'), { width: 1280, height: 720, aspect: '16:9' });
+    assert.deepEqual(parseSize('1081x1081'), { width: 1082, height: 1082, aspect: '1:1' });
+    assert.deepEqual(parseSize('720'), { width: 720, height: 406, aspect: '16:9' });
+    assert.throws(() => parseSize('huge'), RangeError);
+    assert.throws(() => parseSize('99999x10'), RangeError);
+  });
+
+  it('sizes are even for H.264', () => {
+    const s = sizeFor('9:16', 721);
+    assert.equal(s.width % 2, 0);
+    assert.equal(s.height % 2, 0);
+  });
+
+  it('defaults to MP4 + poster at 1080p', () => {
+    const [p] = resolveExportOptions({});
+    assert.deepEqual(p?.formats, ['mp4', 'png']);
+    assert.equal(p?.width, 1920);
+    assert.equal(p?.theme, 'dark');
+    assert.equal(p?.cards, true);
+  });
+
+  it('--gif alone renders at 1280 wide (downscaled to the GIF width later)', () => {
+    const [p] = resolveExportOptions({ gif: true });
+    assert.deepEqual(p?.formats, ['gif']);
+    assert.equal(p?.width, 1280);
+  });
+
+  it('--vertical adds a 1080x1920 MP4 plan', () => {
+    const plans = resolveExportOptions({ mp4: true, vertical: true, out: 'out/demo.mp4' });
+    assert.equal(plans.length, 2);
+    assert.deepEqual([plans[1]?.width, plans[1]?.height, plans[1]?.out], [1080, 1920, 'out/demo-vertical.mp4']);
+    const only = resolveExportOptions({ vertical: true });
+    assert.equal(only.length, 1);
+    assert.equal(only[0]?.aspect, '9:16');
+  });
+
+  it('validates numbers and theme', () => {
+    const [p] = resolveExportOptions({ duration: '15s', fps: '24', 'gif-max-mb': '5', theme: 'light', 'no-cards': true });
+    assert.deepEqual([p?.durationSec, p?.fps, p?.gifMaxBytes, p?.theme, p?.cards], [15, 24, 5 * 1024 * 1024, 'light', false]);
+    assert.throws(() => resolveExportOptions({ duration: '0' }), RangeError);
+    assert.throws(() => resolveExportOptions({ fps: 'fast' }), RangeError);
+    assert.throws(() => resolveExportOptions({ theme: 'neon' }), RangeError);
+  });
+
+  it('suffixes output names', () => {
+    assert.equal(withSuffix('a/b.mp4', '-vertical'), 'a/b-vertical.mp4');
+    assert.equal(withSuffix('agentlapse', '-vertical'), 'agentlapse-vertical');
+    assert.equal(withSuffix('dir/', '-vertical'), 'dir/agentlapse-vertical');
+  });
+
+  it('maps out + formats to files', () => {
+    const p = outputPaths('/tmp/x/demo.mp4', ['mp4', 'gif', 'png']);
+    assert.deepEqual(p, { mp4: '/tmp/x/demo.mp4', gif: '/tmp/x/demo.gif', png: '/tmp/x/demo.png' });
+    assert.equal(outputPaths('/tmp/x/out/', ['gif']).gif, '/tmp/x/out/agentlapse.gif');
+  });
+});
+
+describe('ffmpeg args', () => {
+  it('GIF ladder trades fps, colours, then width and never exceeds the caps', () => {
+    const l = gifLadder(800, 15);
+    assert.deepEqual(l[0], { fps: 15, width: 800, colors: 256 });
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1];
+      const b = l[i];
+      assert.ok(a && b && b.fps <= a.fps && b.colors <= a.colors && b.width <= a.width);
+    }
+    assert.ok(gifLadder(400, 10).every((s) => s.width <= 400 && s.fps <= 10));
+  });
+
+  it('builds bitexact, metadata-free encodes', () => {
+    const a = mp4Args('/f', 30, '/o.mp4');
+    assert.ok(a.includes('libx264') && a.includes('yuv420p') && a.includes('+faststart'));
+    assert.ok(a.join(' ').includes('-fflags +bitexact') && a.join(' ').includes('-map_metadata -1'));
+    const g = gifArgs('/f', 30, '/o.gif', { fps: 12, width: 800, colors: 128 }).join(' ');
+    assert.ok(g.includes('palettegen=max_colors=128') && g.includes('fps=12') && g.includes('scale=800:-2'));
+  });
+
+  it('progress bar', () => {
+    assert.equal(formatBar(0.5, 10), '█████░░░░░  50%');
+    assert.equal(formatBar(2, 4), '████ 100%');
+  });
+});
