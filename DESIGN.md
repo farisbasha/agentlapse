@@ -1,0 +1,113 @@
+# agentlapse design
+
+"Watch your agents build your repo." agentlapse reads local coding-agent session logs and git history, normalizes them into one privacy-safe **Timeline**, and plays it back as a gource-style timelapse: a radial file tree where every agent is an orb that lights up the files it reads, edits and creates.
+
+## Pipeline
+
+```
+readers (claude | codex | git | demo)  ->  RawEvent[]  ->  buildTimeline()  ->  Timeline (JSON)
+                                                              |  privacy: hash paths, drop ids
+                                   +--------------------------+---------------------------+
+                                   v                          v                           v
+                        agentlapse view (HTML)      agentlapse export (video)     agentlapse stats
+                        src/view/                   src/render/ (renderer lane)    src/stats.ts
+```
+
+- `src/timeline/schema.ts` is the contract. `assertTimeline()` validates it, and `TIMELINE_JSON_SCHEMA` documents it.
+- Readers only emit what the schema allows. Prompt text, model output, file contents, shell command text, commit messages, emails, branch names and real session ids are never stored. The readers do parse tool inputs and results in memory to count `+`/`-` diff lines, then throw the text away.
+
+## Data model (schema v1)
+
+| Entity | Fields |
+|---|---|
+| `TimelineEvent` | `t` (epoch ms), `agent`, `kind` (`read`, `edit`, `create`, `delete`, `bash`, `commit`), `path?`, `add?`, `del?`, `commit?`, `change?` (`A`/`M`/`D`) |
+| `Agent` | `id` (opaque, e.g. `claude-1.2`), `source` (`claude`, `codex`, `git`, `demo`), `role` (`session`, `subagent`, `human`), `label`, `parent?`, `type?`, `color`, `first`, `last`, `events` |
+| `FileEntry` | `path`, `ext`, `first`, `created?`, `deleted?`, `touches` |
+| `TimelineMeta` | `schema: 1`, `generator`, `repo`, `start`, `end`, `sources`, `privacy.hashedPaths`, `demo` |
+| `TimelineStats` | counts, `byKind`, `linesAdded`, `linesDeleted`, `durationMs`, `activeMs` |
+
+Every path is repo-relative POSIX. A `commit` event is emitted once per file per commit, and the files of one commit share a `commit` id.
+
+## Privacy
+
+- `--hash-paths` is **on by default** for everything agentlapse writes (the HTML view, video and JSON). Each path segment is replaced with a pronounceable pseudonym derived from HMAC-SHA256 with a random per-run salt. The extension stays, so language colours still work. Because the salt changes, the same file gets a different name on every run, and pseudonyms can't be reversed with a dictionary of common names such as `src`.
+- `--real-paths` turns hashing off. Use it only for files you keep to yourself.
+- Git authors become `Human 1..n`, with no names or emails. Agent ids are renumbered, so real session ids are never exposed.
+- When JSON is inlined into HTML, `<` is escaped as `<`.
+
+## Readers
+
+### Claude Code: verified against real transcripts (structure only)
+- Location: `~/.claude/projects/<encoded-cwd>/<session>.jsonl`, plus `<session>/subagents/agent-<id>.jsonl` with a sibling `agent-<id>.meta.json` (`agentType`, `toolUseId`, `spawnDepth`). It is walked recursively.
+- Lines: `{type: user|assistant|..., timestamp (ISO), sessionId, cwd, isSidechain, agentId?, message: {content: [...]}, toolUseResult?}`.
+- `assistant` lines carry `tool_use {id, name, input}`. The matching `user` line carries `tool_result {tool_use_id, is_error}` and `toolUseResult`.
+- Tool mapping:
+  - `Read {file_path}` maps to `read`.
+  - `Edit {file_path}` maps to `edit`, with +/- counted from `toolUseResult.structuredPatch[].lines` prefixes. If there is no result, the counts fall back to the `old_string`/`new_string` line counts.
+  - `Write {file_path}` maps to `create` or `edit`, using `toolUseResult.type` (`create`/`update`).
+  - `Bash {command}` maps to `bash`, or to `delete` for `rm`/`git rm` targets inside the repo.
+  - `MultiEdit {file_path, edits}` and `NotebookEdit {notebook_path}` map to `edit`. These two are **unverified**, because no local samples exist.
+  - `Grep`/`Glob` with a file `path` map to `read`.
+- Errored tool results (`is_error`) are dropped.
+- Agents:
+  - Each main session file is one `session` agent.
+  - Each subagent file is one `subagent` agent, with `parent` set to the session and `type` taken from `meta.json`.
+- Repo matching:
+  - An event belongs to the repo when its absolute file path (after realpath) is under the repo root.
+  - Paths under `<repo>/.claude/worktrees/<name>/` are folded back to the repo.
+  - `bash` events count when the line's `cwd` is inside the repo.
+- Discovery:
+  - By default, the reader scans project dirs whose sessions have a `cwd` equal to, above or below the repo root. A session started in `~` often edits repos elsewhere.
+  - Files modified before the repo's first commit (or before `--since`) are skipped.
+  - Each line is only `JSON.parse`d if it contains the repo root string. This cheap prefilter matters because logs can be many GB.
+
+### Codex CLI: verified (structure only), partial
+- Location: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`. Lines are `{timestamp, type, payload}`.
+- `session_meta.payload.cwd` and `turn_context.payload.cwd` give the working directory.
+- `response_item/function_call {name: "exec_command", arguments: "{cmd, workdir}"}` maps to `bash`.
+- `event_msg/exec_command_end.parsed_cmd[] {type: read|list_files|search, path}` maps to `read`.
+- `apply_patch` (`*** Add/Update/Delete File:` headers, whether in a `custom_tool_call` input or an `exec_command` heredoc) maps to `create`/`edit`/`delete` with +/- counts. This mapping is **unverified**, because none of the local sessions contain it. It is implemented from the documented patch format.
+- TODO: subagent/agent-team sessions, once their log shape is observable.
+
+### git
+- `git log --reverse --no-renames --numstat --summary --format=...` gives one `commit` event per file, with `add`/`del` and `change` (A/M/D).
+- Author time is used.
+- Authors map to `human` agents. A commit with a `Co-authored-by:` trailer naming a known agent is still attributed to the human author. A later version may link it to the agent.
+
+### demo
+`--demo` builds a seeded, deterministic synthetic dataset for a fictional repo ("orbit-notes"). It has 4 parallel sessions plus subagents, about 300 files and 9 days of activity, sized for the launch GIF.
+
+## Viewer (`agentlapse view`)
+
+`agentlapse view` writes one self-contained HTML file: inline JS and CSS, a 2D canvas, no CDN and no network.
+
+- **Layout:** a deterministic radial tree. Directory angles are proportional to subtree weight, and files sit in a sunflower spiral around their directory. The layout is computed once from the final tree, and nodes fade in at `first` and fade out at `deleted`, so positions are stable while scrubbing.
+- **Scene:** scene state is a pure function of the playback position. Idle gaps longer than 20 minutes are compressed to a fixed beat. An agent orb is placed by interpolating between its consecutive file events, and its trail is sampled from earlier positions. File heat decays from recent events: read is blue, edit amber, create green, delete red. A commit sends a ring out from each file it touches.
+- **Controls:** play/pause, scrub with an activity histogram, speed (0.5x to 8x), zoom/pan, click a file to see its history, dark/light theme, and a legend plus stats.
+
+### Renderer contract (for `src/render/`)
+- The viewer exposes `window.agentlapse`:
+  - `seek(progress)`: draws the frame at `progress` (0..1 of compressed playback) synchronously.
+  - `setSize(w, h)`, `setTheme('dark' | 'light')`, `setChrome(false)` (hides the controls and keeps the HUD), `duration()`.
+  - `ready`: a Promise.
+- URL hash options: `#t=0.42&paused&chrome=0&theme=light`.
+- A headless browser can drive frames deterministically with `buildViewerHtml(timeline, opts)` from `src/view/build.ts`.
+
+## CLI
+
+```
+agentlapse [view|export|stats|demo] [--repo DIR] [--since DATE] [--until DATE]
+           [--agents claude,codex,git] [--hash-paths|--real-paths] [--out FILE]
+           [--open] [--theme dark|light] [--json] [--all-projects]
+```
+
+- `npx agentlapse` with no command runs `view` for the current repo, or the demo if no logs are found.
+- `export` validates the Timeline and calls `render()` from `src/render/index.ts`.
+- `stats --json` prints the Timeline stats. `view --json FILE` also writes the Timeline JSON.
+
+## Dependencies
+- Runtime: **none**. It uses only Node built-ins (`node:util` parseArgs, `node:crypto`, `node:readline`, `node:child_process`).
+- Dev:
+  - `typescript` and `@types/node` for the build and typecheck.
+  - `@biomejs/biome` for lint and format. It is a single binary with no plugin tree.
+- Tests run on `node:test`.
