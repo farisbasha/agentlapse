@@ -9,7 +9,8 @@
 //   --extra DIR: also a 1080p MP4 (demo-hero.mp4) for launch posts, outside the repo
 //
 // Runs one heavy process at a time (Chrome, then ffmpeg).
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -87,10 +88,14 @@ if (want('social')) {
   const chrome = await Chrome.launch(tmpDir ? { tmpRoot: tmpDir } : {});
   try {
     const page = await chrome.newPage(1280, 640);
-    await page.goto(`data:text/html;base64,${Buffer.from(html).toString('base64')}`);
+    // A file URL, not data:, since the inlined still is larger than Chrome's data-URL limit.
+    const htmlPath = join(mkdtempSync(join(tmpDir ?? tmpdir(), 'agentlapse-social-')), 'social.html');
+    writeFileSync(htmlPath, html);
+    await page.goto(pathToFileURL(htmlPath).href);
     const out = join(assets, 'social-preview.png');
     writeFileSync(out, await page.screenshot());
     console.log(`social: .github/assets/social-preview.png (${mb(out)})`);
+    rmSync(dirname(htmlPath), { recursive: true, force: true });
   } finally {
     await chrome.close();
   }
