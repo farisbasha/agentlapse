@@ -73,5 +73,8 @@ describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffm
   it('renders the vertical cut', async () => {
     const r = await render({ timeline, out: join(dir, 'v.mp4'), aspect: '9:16', width: 180, durationSec: 1, fps: 6, viewerHtml: SCENE, tmpDir: dir });
     assert.deepEqual([r.width, r.height], [180, 320]);
+    const png = await render({ timeline, out: join(dir, 'v.png'), formats: ['png'], aspect: '9:16', width: 360, uiScale: 1.5, viewerHtml: SCENE, tmpDir: dir });
+    const ihdr = readFileSync(png.files[0] as string);
+    assert.deepEqual([ihdr.readUInt32BE(16), ihdr.readUInt32BE(20)], [360, 640], 'scaled capture keeps exact output size');
   });
 });

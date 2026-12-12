@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { gifArgs, gifLadder, mp4Args } from '../src/render/ffmpeg.js';
-import { outputPaths } from '../src/render/index.js';
+import { outputPaths, pickUiScale } from '../src/render/index.js';
 import { formatBar } from '../src/render/progress.js';
 import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
 
@@ -57,6 +57,17 @@ describe('export options', () => {
     assert.equal(withSuffix('a/b.mp4', '-vertical'), 'a/b-vertical.mp4');
     assert.equal(withSuffix('agentlapse', '-vertical'), 'agentlapse-vertical');
     assert.equal(withSuffix('dir/', '-vertical'), 'dir/agentlapse-vertical');
+  });
+
+  it('picks a UI scale that divides the output exactly', () => {
+    assert.equal(pickUiScale(1920, 1080), 1);
+    assert.equal(pickUiScale(1080, 1920), 1.5);
+    assert.equal(pickUiScale(1080, 1080), 1.5);
+    assert.equal(pickUiScale(3840, 2160), 2);
+    assert.equal(pickUiScale(2560, 1440), 1.25);
+    assert.equal(pickUiScale(1280, 720), 1);
+    assert.equal(pickUiScale(1082, 1924), 1, 'falls back to 1 when nothing divides');
+    assert.equal(pickUiScale(1920, 1080, 2), 2);
   });
 
   it('maps out + formats to files', () => {

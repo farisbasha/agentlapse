@@ -56,6 +56,12 @@ export interface RenderOptions {
   gifMaxBytes?: number;
   /** GIF width in px. Default 800. */
   gifWidth?: number;
+  /**
+   * UI scale: the scene is laid out at (width / uiScale) CSS px and captured at
+   * device scale uiScale, so the HUD and cards stay readable on big or
+   * vertical outputs. Default: auto (1080p: 1, vertical/square: 1.5, 4K: 2).
+   */
+  uiScale?: number;
   /** Scene position (0..1) of the poster frame. Default 0.8. */
   posterAt?: number;
   /** Where temporary frames and the Chrome profile go. Default: $AGENTLAPSE_TMP or the OS temp dir. */
@@ -96,6 +102,22 @@ export { ChromeMissingError } from './chrome.js';
 export { FfmpegMissingError } from './ffmpeg.js';
 
 const KNOWN_EXT = new Set(['.mp4', '.gif', '.webm', '.png']);
+
+const SCALES = [3, 2, 1.5, 1.25, 1];
+
+/**
+ * Pick a UI scale that divides the output size exactly (so the capture is
+ * pixel-exact), no larger than the requested or automatic target.
+ */
+export function pickUiScale(width: number, height: number, requested?: number): number {
+  const short = Math.min(width, height);
+  const target = requested ?? (width > height ? short / 1080 : short / 720);
+  for (const s of SCALES) {
+    if (s > target + 1e-9) continue;
+    if (Number.isInteger(width / s) && Number.isInteger(height / s)) return s;
+  }
+  return 1;
+}
 
 /** Map `out` + formats to one file per format. */
 export function outputPaths(out: string, formats: RenderFormat[]): Record<RenderFormat, string> {
@@ -160,11 +182,14 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
 
     const chrome = await Chrome.launch({ ...(options.chromePath ? { executable: options.chromePath } : {}), tmpRoot: work });
     try {
-      const page = await chrome.newPage(width, height);
+      const ui = pickUiScale(width, height, options.uiScale);
+      const cssW = width / ui;
+      const cssH = height / ui;
+      const page = await chrome.newPage(cssW, cssH, ui);
       await page.goto(pathToFileURL(htmlPath).href);
       const hasApi = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 200 && !window.agentlapse; i++) await new Promise(r => setTimeout(r, 25)); if (!window.agentlapse) return false; await window.agentlapse.ready; return true; })()`);
       if (!hasApi) throw new Error('renderer: the scene page does not expose window.agentlapse');
-      await page.evaluate(`(() => { const a = window.agentlapse; a.setChrome && a.setChrome(false); a.setTheme && a.setTheme(${JSON.stringify(theme)}); a.setSize && a.setSize(${width}, ${height}); return true; })()`);
+      await page.evaluate(`(() => { const a = window.agentlapse; a.setChrome && a.setChrome(false); a.setTheme && a.setTheme(${JSON.stringify(theme)}); a.setSize && a.setSize(${cssW}, ${cssH}, ${ui}); return true; })()`);
       await page.evaluate(cardOverlayScript(cardStats(options.timeline, schedule.sceneSec, options.title), theme));
       // Let layout and fonts settle once before the first capture.
       await page.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true');

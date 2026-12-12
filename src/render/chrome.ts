@@ -163,14 +163,14 @@ export class Chrome {
     });
   }
 
-  /** Open a page with a fixed CSS viewport at device scale 1. */
-  async newPage(width: number, height: number): Promise<Page> {
+  /** Open a page with a fixed CSS viewport and device scale factor. */
+  async newPage(width: number, height: number, scale = 1): Promise<Page> {
     const { targetId } = await this.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await this.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true });
     const page = new Page(this, sessionId);
     await page.send('Page.enable');
     await page.send('Runtime.enable');
-    await page.setViewport(width, height);
+    await page.setViewport(width, height, scale);
     return page;
   }
 
@@ -211,8 +211,9 @@ export class Page {
     return this.chrome.send<T>(method, params, this.sessionId);
   }
 
-  setViewport(width: number, height: number): Promise<unknown> {
-    return this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  /** CSS viewport size; screenshots are (width * scale) x (height * scale) pixels. */
+  setViewport(width: number, height: number, scale = 1): Promise<unknown> {
+    return this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   }
 
   /** Navigate and resolve once the load event has fired. */
