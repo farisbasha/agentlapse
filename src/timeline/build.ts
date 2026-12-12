@@ -63,6 +63,9 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
     else seenPath.add(e.path);
   }
 
+  // Custom agent type names can carry project names: show them only with real paths.
+  const showType = (a: RawAgent) => !!a.type && (!hashPaths || a.typeBuiltIn !== false);
+
   // 3. agents: opaque ids, ordered by first activity
   const firstSeen = new Map<string, number>();
   for (const e of raw) if (!firstSeen.has(e.agentKey)) firstSeen.set(e.agentKey, e.t);
@@ -83,6 +86,7 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
     counters[a.source] = n;
     const id = `${a.source}-${n}`;
     idOf.set(key, id);
+    const type = showType(a) ? a.type : undefined;
     const agent: Agent = {
       id,
       source: a.source,
@@ -93,7 +97,7 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
       last: 0,
       events: 0,
     };
-    if (a.type) agent.type = a.type;
+    if (showType(a)) agent.type = a.type as string;
     agents.push(agent);
   }
   for (const key of order.filter((k) => !isTop(k))) {
@@ -104,18 +108,19 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
     const parent = agents.find((x) => x.id === parentId) as Agent;
     const id = `${parentId}.${n}`;
     idOf.set(key, id);
+    const type = showType(a) ? a.type : undefined;
     const agent: Agent = {
       id,
       source: a.source,
       role: 'subagent',
       parent: parentId,
-      label: a.type ? a.type : `Subagent ${parent.label.split(' ').pop()}.${n}`,
+      label: type ?? `Subagent ${parent.label.split(' ').pop()}.${n}`,
       color: parent.color,
       first: 0,
       last: 0,
       events: 0,
     };
-    if (a.type) agent.type = a.type;
+    if (type) agent.type = type;
     agents.push(agent);
   }
   const agentById = new Map(agents.map((a) => [a.id, a]));

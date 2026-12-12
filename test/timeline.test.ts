@@ -117,3 +117,27 @@ test('JSON schema and version stay in sync', () => {
   const pkg = JSON.parse(readFileSync(path.join(PKG, 'package.json'), 'utf8')) as { version: string };
   assert.equal(VERSION, pkg.version);
 });
+
+test('custom subagent type names are hidden in hashed mode', () => {
+  const raw = {
+    agents: [
+      { key: 's', source: 'claude' as const, role: 'session' as const },
+      { key: 's/a', source: 'claude' as const, role: 'subagent' as const, parentKey: 's', type: 'acme-payroll-auditor', typeBuiltIn: false },
+      { key: 's/b', source: 'claude' as const, role: 'subagent' as const, parentKey: 's', type: 'Explore', typeBuiltIn: true },
+    ],
+    events: [
+      { t: 1, agentKey: 's', kind: 'bash' as const },
+      { t: 2, agentKey: 's/a', kind: 'read' as const, path: 'a.ts' },
+      { t: 3, agentKey: 's/b', kind: 'read' as const, path: 'b.ts' },
+    ],
+    notes: [],
+  };
+  const hashed = buildTimeline([raw], { salt: 'x' });
+  assert.deepEqual(
+    hashed.agents.map((a) => a.label),
+    ['Claude 1', 'Subagent 1.1', 'Explore'],
+  );
+  assert.ok(!JSON.stringify(hashed).includes('acme'));
+  const real = buildTimeline([raw], { hashPaths: false });
+  assert.equal(real.agents[1]?.label, 'acme-payroll-auditor');
+});
