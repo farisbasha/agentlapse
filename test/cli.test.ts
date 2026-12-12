@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { main, parseWhen } from '../src/cli.js';
+import { loadRepoTimeline } from '../src/load.js';
+import { PKG } from './helpers.js';
+
+const run = promisify(execFile);
+
+function capture() {
+  const out: string[] = [];
+  const err: string[] = [];
+  return { io: { out: (s: string) => out.push(s), err: (s: string) => err.push(s) }, out, err };
+}
+
+function tmp(): string {
+  return mkdtempSync(path.join(os.tmpdir(), 'agentlapse-test-'));
+}
+
+test('parseWhen', () => {
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(parseWhen('7d', now), now - 7 * 86_400_000);
+  assert.equal(parseWhen('12h', now), now - 12 * 3_600_000);
+  assert.equal(parseWhen('2026-12-01', now), Date.parse('2026-12-01'));
+  assert.equal(parseWhen('2026-12-01', now, true), Date.parse('2026-12-02') - 1);
+  assert.throws(() => parseWhen('yesterday-ish'), /cannot parse/);
+});
+
+test('help, version, bad input', async () => {
+  let c = capture();
+  assert.equal(await main(['--help'], c.io), 0);
+  assert.match(c.out.join('\n'), /Usage/);
+  c = capture();
+  assert.equal(await main(['-v'], c.io), 0);
+  assert.match(c.out[0] ?? '', /^\d+\.\d+\.\d+$/);
+  c = capture();
+  assert.equal(await main(['explode'], c.io), 2);
+  c = capture();
+  assert.equal(await main(['--nope'], c.io), 2);
+  c = capture();
+  assert.equal(await main(['stats', '--hash-paths', '--real-paths'], c.io), 2);
+  c = capture();
+  assert.equal(await main(['stats', '--agents', 'cursor'], c.io), 1);
+  assert.match(c.err.join('\n'), /unknown --agents/);
+});
+
+test('stats --demo --json', async () => {
+  const c = capture();
+  assert.equal(await main(['stats', '--demo', '--json'], c.io), 0);
+  const j = JSON.parse(c.out.join('\n')) as { meta: { demo: boolean }; stats: { files: number } };
+  assert.equal(j.meta.demo, true);
+  assert.ok(j.stats.files > 200);
+});
+
+test('demo writes HTML; --save-json / --from-json round trip; export reports renderer errors cleanly', async () => {
+  const dir = tmp();
+  try {
+    const html = path.join(dir, 'd.html');
+    const json = path.join(dir, 'd.json');
+    let c = capture();
+    assert.equal(await main(['demo', '-q', '--out', html, '--save-json', json], c.io), 0);
+    assert.equal(c.out[0], html);
+    assert.ok(readFileSync(html, 'utf8').includes('agentlapse-data'));
+    c = capture();
+    assert.equal(await main(['stats', '--from-json', json], c.io), 0);
+    assert.match(c.out.join('\n'), /orbit-notes \(demo\)/);
+    writeFileSync(path.join(dir, 'bad.json'), '{"meta":{}}');
+    c = capture();
+    assert.equal(await main(['stats', '--from-json', path.join(dir, 'bad.json')], c.io), 1);
+    assert.match(c.err.join('\n'), /invalid timeline/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('no logs + no command falls back to the demo', async () => {
+  const dir = tmp();
+  const prev = { c: process.env.CLAUDE_CONFIG_DIR, x: process.env.CODEX_HOME };
+  process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'claude');
+  process.env.CODEX_HOME = path.join(dir, 'codex');
+  try {
+    const c = capture();
+    const out = path.join(dir, 'x.html');
+    assert.equal(await main(['--repo', dir, '--out', out], c.io), 0);
+    assert.match(c.err.join('\n'), /demo instead/);
+    assert.ok(readFileSync(out, 'utf8').includes('"demo":true'));
+    const c2 = capture();
+    assert.equal(await main(['view', '--repo', dir, '--out', out], c2.io), 1, 'explicit view with no data fails');
+  } finally {
+    if (prev.c === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = prev.c;
+    if (prev.x === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = prev.x;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('git reader end to end on a temp repo', async () => {
+  const dir = tmp();
+  try {
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Dev',
+      GIT_AUTHOR_EMAIL: 'dev@example.com',
+      GIT_COMMITTER_NAME: 'Dev',
+      GIT_COMMITTER_EMAIL: 'dev@example.com',
+      GIT_AUTHOR_DATE: '2026-12-01T10:00:00Z',
+      GIT_COMMITTER_DATE: '2026-12-01T10:00:00Z',
+    };
+    const git = (...args: string[]) => run('git', ['-C', dir, ...args], { env });
+    await git('init', '-q');
+    writeFileSync(path.join(dir, 'a.ts'), 'one\ntwo\n');
+    await git('add', '.');
+    await git('commit', '-qm', 'SECRET_MESSAGE first');
+    writeFileSync(path.join(dir, 'a.ts'), 'one\n');
+    writeFileSync(path.join(dir, 'b.md'), 'x\n');
+    await git('add', '.');
+    await git('commit', '-qm', 'SECRET_MESSAGE second');
+    const { timeline } = await loadRepoTimeline({ repo: dir, sources: ['git'], hashPaths: false });
+    assert.deepEqual(
+      timeline.events.map((e) => `${e.change}:${e.path}:${e.add}/${e.del}`),
+      ['A:a.ts:2/0', 'M:a.ts:0/1', 'A:b.md:1/0'],
+    );
+    assert.equal(timeline.agents[0]?.label, 'Human 1');
+    const json = JSON.stringify(timeline);
+    assert.ok(!json.includes('SECRET_MESSAGE') && !json.includes('dev@example.com') && !json.includes('Dev"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('bin runs from the built output', async () => {
+  const { stdout } = await run(process.execPath, [path.join(PKG, 'dist/src/cli.js'), '--version']);
+  assert.match(stdout.trim(), /^\d+\.\d+\.\d+$/);
+});
