@@ -1,0 +1,23 @@
+name: Feature or new reader
+description: Suggest an improvement, or support for another coding agent.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: The problem it solves, and how you imagine it working.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: For a new reader, which agent and where does it keep its logs?
+      placeholder: "e.g. Gemini CLI, ~/.gemini/..."
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This keeps agentlapse's rule that no prompt, response or file text ends up in outputs.
+          required: true

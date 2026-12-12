@@ -1,0 +1,42 @@
+name: Bug report
+description: Something is wrong in the view, export, stats or a reader.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please do not paste real session logs**: they contain your prompts and code. Describe the shape of the lines (field names and types) or attach a small synthetic sample instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got.
+      placeholder: "npx agentlapse export --gif ... produced ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: agentlapse version
+      placeholder: "npx agentlapse --version"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [HTML view, Export (MP4/GIF), stats, Claude Code reader, Codex reader, git reader, Other]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node version, and for export the ffmpeg and browser versions.
+      placeholder: "macOS 15, Node 22.11, ffmpeg 7.1, Chrome 131"
+  - type: textarea
+    id: shape
+    attributes:
+      label: Log shape (optional, no content)
+      description: For reader bugs, the field structure of the lines involved with all values replaced.
+      render: json
