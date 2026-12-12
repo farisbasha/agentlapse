@@ -91,7 +91,9 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
   - `seek(progress)`: draws the frame at `progress` (0..1 of compressed playback) synchronously.
   - `setSize(w, h)`, `setTheme('dark' | 'light')`, `setChrome(false)` (hides the controls and keeps the HUD), `duration()`.
   - `ready`: a Promise.
-- URL hash options: `#t=0.42&paused&chrome=0&theme=light`.
+- URL hash options: `#t=0.42&paused&chrome=0&theme=light&speed=2`. They are also re-applied on `hashchange`, so a link can point at a moment.
+- `project(path)` returns a file's screen position in the last frame, and `state()` returns progress, playing, speed, zoom, theme and the selected file.
+- The HUD clock uses the viewer's local time zone and locale. Golden-frame tests need a fixed `TZ` and `LANG`.
 - A headless browser can drive frames deterministically with `buildViewerHtml(timeline, { theme, title, durationSec, chrome, autoplay })` from `src/view/build.ts`.
 - Playback is compressed. Event gaps longer than 20 minutes become 90 seconds of virtual time, and 1x playback lasts 30 to 150 seconds, depending on the event count.
 
@@ -105,7 +107,7 @@ agentlapse [view|export|stats|demo] [--repo DIR] [--since DATE] [--until DATE]
 
 - `npx agentlapse` with no command runs `view` for the current repo, or the demo if no logs are found.
 - `export` validates the Timeline and calls `render()` from `src/render/index.ts`.
-- `stats --json` prints the Timeline stats. `view --json FILE` also writes the Timeline JSON.
+- `stats --json` prints the Timeline stats. `--save-json FILE` writes the normalized Timeline JSON, and `--from-json FILE` uses one instead of reading logs.
 
 ## Dependencies
 - Runtime: **none**. It uses only Node built-ins (`node:util` parseArgs, `node:crypto`, `node:readline`, `node:child_process`).

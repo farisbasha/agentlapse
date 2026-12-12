@@ -23,6 +23,7 @@ export interface LoadOptions {
   allProjects?: boolean;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
+  onProgress?: ReaderContext['onProgress'];
 }
 
 export interface LoadResult {
@@ -59,6 +60,7 @@ export async function loadRepoTimeline(opts: LoadOptions = {}): Promise<LoadResu
   if (opts.allProjects) ctx.allProjects = true;
   if (opts.claudeProjectsDir) ctx.claudeProjectsDir = opts.claudeProjectsDir;
   if (opts.codexSessionsDir) ctx.codexSessionsDir = opts.codexSessionsDir;
+  if (opts.onProgress) ctx.onProgress = opts.onProgress;
 
   const results: ReaderResult[] = [];
   if (sources.includes('claude')) results.push(await readClaude(ctx));

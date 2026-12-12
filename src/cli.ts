@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -144,6 +144,13 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
         ...(v.since && { since: parseWhen(v.since, now) }),
         ...(v.until && { until: parseWhen(v.until, now, true) }),
         ...(v['all-projects'] && { allProjects: true }),
+        ...(!v.quiet &&
+          process.stderr.isTTY && {
+            onProgress: (src: string, done: number, total: number) => {
+              if (total < 200) return;
+              process.stderr.write(`\r  scanning ${src} logs ${done}/${total}${done === total ? '\n' : ''}`);
+            },
+          }),
       });
       for (const n of res.notes) say(`  ${n}`);
       timeline = res.timeline;
@@ -181,7 +188,13 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
   // view / demo
   const out = path.resolve(v.out ?? (timeline.meta.demo ? 'agentlapse-demo.html' : 'agentlapse.html'));
   const html = buildViewerHtml(timeline, { theme, ...(v.title && { title: v.title }) });
-  writeFileSync(out, html);
+  try {
+    mkdirSync(path.dirname(out), { recursive: true });
+    writeFileSync(out, html);
+  } catch (e) {
+    io.err(`agentlapse: cannot write ${out}: ${(e as Error).message}`);
+    return 1;
+  }
   const s = timeline.stats;
   say(
     `${s.agents} agent(s), ${s.files} file(s), ${s.events} event(s)${timeline.meta.privacy.hashedPaths ? ' · paths hashed (use --real-paths to show names)' : ''}`,
