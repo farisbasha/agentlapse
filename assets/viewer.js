@@ -23,7 +23,10 @@
     bash: { label: 'shell', color: '#b197fc' },
     commit: { label: 'commit', color: '#f8fafc' },
   };
-  const AGENT_COLORS = ['#38bdf8', '#f472b6', '#a3e635', '#fb923c', '#c084fc', '#facc15', '#2dd4bf', '#f87171', '#818cf8', '#34d399', '#e879f9', '#fbbf24'];
+  // Injected by buildViewerHtml() from AGENT_COLORS in src/palette.ts,
+  // the single source of truth shared with the export end card.
+  /** @type {string[]} */
+  const AGENT_COLORS = /*__AGENT_COLORS__*/ [];
   const HUMAN_COLOR = '#f8fafc';
   /** @type {Record<string,string>} */
   const LANG = {
