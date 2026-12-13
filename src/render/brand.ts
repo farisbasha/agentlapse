@@ -10,6 +10,9 @@
  * GitHub's sandboxed <img> SVGs.
  */
 
+// Agent orb palette lives in src/palette.ts (shared with the viewer).
+export { AGENT_COLORS, agentColorHex } from '../palette.js';
+
 export const PALETTE = {
   violet: '#8C7BFF',
   cyan: '#47D1FF',

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { AGENT_COLORS } from '../palette.js';
 import { assertTimeline, type Timeline } from '../timeline/schema.js';
 
 export interface ViewerOptions {
@@ -49,6 +50,10 @@ export function buildViewerHtml(timeline: Timeline, opts: ViewerOptions = {}): s
   assertTimeline(timeline);
   const template = readAsset('viewer.html');
   let script = readAsset('viewer.js');
+  // Inject the shared agent palette (single source: src/palette.ts).
+  const paletteMarker = '/*__AGENT_COLORS__*/ []';
+  if (!script.includes(paletteMarker)) throw new Error('agentlapse: viewer asset viewer.js is missing the AGENT_COLORS placeholder');
+  script = script.replace(paletteMarker, JSON.stringify(AGENT_COLORS));
   // The script lives inside an inline <script>; a literal "</script" would end it early.
   script = script.replace(/<\/script/gi, '<\\/script');
   const title = opts.title ?? timeline.meta.repo;

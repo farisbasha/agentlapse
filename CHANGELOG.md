@@ -9,7 +9,7 @@ First release.
 ### Added
 - Readers for Claude Code session transcripts (including subagents and worktrees), Codex CLI sessions and git history, normalized into one privacy-safe Timeline (schema v1, with a JSON Schema).
 - `agentlapse view`: a single offline HTML timelapse with a radial file tree, agent orbs and subagent trails, commit rings, a HUD, scrubbing with an activity histogram, zoom/pan, file history on click, and dark/light themes.
-- `agentlapse export`: deterministic MP4 (H.264), WebM, README-sized GIF (palette per clip, automatic size budget) and PNG poster, plus a 1080x1920 vertical cut. Rendered with the system's headless Chrome and ffmpeg; no runtime npm dependencies. Title and end cards with stats. Flags: `--gif --mp4 --webm --poster --vertical --size --duration --fps --theme --title --no-cards --gif-max-mb`.
+- `agentlapse export`: deterministic MP4 (H.264), WebM, README-sized GIF (palette per clip, automatic size budget) and PNG poster, plus a 1080x1920 vertical cut. Rendered with the system's headless Chrome and ffmpeg; no runtime npm dependencies. Title and end cards with stats, including the three busiest agents on the end card. Flags: `--gif --mp4 --webm --poster --vertical --size --duration --fps --theme --title --no-cards --gif-max-mb`.
 - `agentlapse stats` (text or `--json`) and `agentlapse demo` (bundled synthetic repo).
 - Privacy by default: hashed paths in everything agentlapse writes, no prompt or response text, opaque agent ids, `Human n` for git authors.
 

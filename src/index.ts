@@ -1,4 +1,5 @@
 export { hasAgentActivity, type LoadOptions, type LoadResult, loadDemoTimeline, loadRepoTimeline } from './load.js';
+export { AGENT_COLORS, agentColorHex } from './palette.js';
 export { PathHasher } from './privacy.js';
 export { readClaude } from './readers/claude.js';
 export { readCodex } from './readers/codex.js';

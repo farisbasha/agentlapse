@@ -6,16 +6,30 @@
  * Text on the cards comes only from the Timeline's stats and meta (counts,
  * spans) plus the user's own --title. Never paths, never prompt text.
  */
+import { agentColorHex } from '../palette.js';
 import type { Timeline } from '../timeline/schema.js';
 import { lockupSvg, markSvg, PALETTE } from './brand.js';
 import { formatSpan } from './schedule.js';
+
+export { AGENT_COLORS, agentColorHex } from '../palette.js';
+
+/** One busiest agent on the end card: opaque label, event count, orb colour (hex). */
+export interface CardTopAgent {
+  label: string;
+  events: number;
+  color: string;
+}
 
 export interface CardStats {
   title: string;
   subtitle: string;
   items: { value: string; label: string }[];
+  /** Busiest agents, busiest first (at most three). Optional so older CardStats literals still render. */
+  topAgents?: CardTopAgent[];
   compression: string;
 }
+
+const eventCount = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'event' : 'events'}`;
 
 const compact = (n: number): string => {
   if (n < 1000) return String(n);
@@ -41,8 +55,17 @@ export function cardStats(tl: Timeline, sceneSec: number, title?: string): CardS
     ...(s.linesAdded ? [{ value: `+${compact(s.linesAdded)}`, label: 'lines added' }] : []),
     ...(s.commits ? [{ value: compact(s.commits), label: s.commits === 1 ? 'commit' : 'commits' }] : []),
   ];
+  // Three busiest agents, busiest first. Humans are excluded: they are
+  // committers, not agents (see TimelineStats.agents), and the viewer draws
+  // no orb for them. The sort is stable, so ties keep Timeline order
+  // (first activity). Colours come from the shared palette slot mapping.
+  const topAgents: CardTopAgent[] = tl.agents
+    .filter((a) => a.role !== 'human' && a.events > 0)
+    .sort((a, b) => b.events - a.events)
+    .slice(0, 3)
+    .map((a) => ({ label: a.label, events: a.events, color: agentColorHex(a.color) }));
   const secs = Math.max(1, Math.round(sceneSec));
-  return { title: heading, subtitle: parts.join(' · '), items: items.slice(0, 6), compression: `${span} → ${secs} s` };
+  return { title: heading, subtitle: parts.join(' · '), items: items.slice(0, 6), topAgents, compression: `${span} → ${secs} s` };
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -68,6 +91,14 @@ export function cardOverlayScript(stats: CardStats, theme: 'dark' | 'light'): st
 #__al_cards .it{min-width:22vmin;padding:2.6vmin 3vmin;border-radius:2.4vmin;background:${p.surface};border:.25vmin solid ${p.line};box-sizing:border-box}
 #__al_cards .v{font-size:6.4vmin;font-weight:700;letter-spacing:-0.02em;line-height:1;font-variant-numeric:tabular-nums}
 #__al_cards .l{margin-top:1.1vmin;font-size:2.4vmin;color:${p.muted};font-weight:500}
+#__al_cards .topagents{display:flex;flex-direction:column;align-items:center;gap:1vmin;max-width:92vw}
+#__al_cards .ta{display:flex;align-items:center;gap:1.6vmin;font-size:3.1vmin;line-height:1.25;font-weight:600;max-width:100%}
+#__al_cards .ta>span{min-width:0;overflow-wrap:anywhere}
+#__al_cards .ta .dot{width:2vmin;height:2vmin;border-radius:50%;flex:0 0 auto}
+#__al_cards .ta .n{color:${p.muted};font-weight:500}
+#__al_cards .has-top{gap:2.6vmin}
+#__al_cards .has-top .it{padding:2.1vmin 2.6vmin}
+#__al_cards .has-top .v{font-size:5.7vmin}
 #__al_cards .ratio{font-size:6.6vmin;font-weight:700;letter-spacing:-0.01em;background:linear-gradient(90deg,${PALETTE.violet},${PALETTE.cyan});-webkit-background-clip:text;background-clip:text;color:transparent}
 #__al_cards .foot{display:flex;flex-direction:column;align-items:center;gap:1.4vmin;margin-top:1vmin}
 #__al_cards .foot svg{height:6.2vmin;width:auto;display:block}
@@ -76,7 +107,16 @@ export function cardOverlayScript(stats: CardStats, theme: 'dark' | 'light'): st
 #__al_cards .tag{font-size:2.4vmin;color:${p.muted};letter-spacing:.14em;text-transform:uppercase;font-weight:600}`;
   const title = `<div class="c" id="__al_title"><div class="mark">${markSvg(theme, 64)}</div><h1>${esc(stats.title)}</h1><div class="sub">${esc(stats.subtitle)}</div><div class="tag">agentlapse</div></div>`;
   const items = stats.items.map((i) => `<div class="it"><div class="v">${esc(i.value)}</div><div class="l">${esc(i.label)}</div></div>`).join('');
-  const end = `<div class="c" id="__al_end"><div class="ratio">${esc(stats.compression)}</div><div class="grid">${items}</div><div class="foot">${lockupSvg(theme, 64)}<div class="made">made with agentlapse · <code>npx agentlapse</code></div></div></div>`;
+  const topAgents = stats.topAgents ?? [];
+  const top = topAgents.length
+    ? `<div class="topagents"><div class="tag">Top agents</div>${topAgents
+        .map(
+          (a) =>
+            `<div class="ta"><span class="dot" style="background:${esc(a.color)}"></span><span>${esc(a.label)}</span><span class="n">· ${esc(eventCount(a.events))}</span></div>`,
+        )
+        .join('')}</div>`
+    : '';
+  const end = `<div class="c${topAgents.length ? ' has-top' : ''}" id="__al_end"><div class="ratio">${esc(stats.compression)}</div><div class="grid">${items}</div>${top}<div class="foot">${lockupSvg(theme, 64)}<div class="made">made with agentlapse · <code>npx agentlapse</code></div></div></div>`;
   const html = `<style>${css}</style>${title}${end}`;
   return `(() => {
   let root = document.getElementById('__al_cards');
