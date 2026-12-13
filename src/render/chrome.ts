@@ -27,7 +27,8 @@ export class ChromeMissingError extends Error {
 }
 
 export function chromeCandidates(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
-  const fromEnv = [env.AGENTLAPSE_CHROME, env.CHROME_PATH, env.PUPPETEER_EXECUTABLE_PATH].filter((x): x is string => !!x);
+  // CHROME_BIN is set by several CI images (notably on Linux), so honour it too.
+  const fromEnv = [env.AGENTLAPSE_CHROME, env.CHROME_PATH, env.PUPPETEER_EXECUTABLE_PATH, env.CHROME_BIN].filter((x): x is string => !!x);
   if (platform === 'darwin') {
     const apps = ['Google Chrome', 'Chromium', 'Google Chrome Canary', 'Microsoft Edge', 'Brave Browser'];
     const roots = ['/Applications', join(env.HOME ?? '', 'Applications')];
