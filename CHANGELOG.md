@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Much faster log scans. Transcripts are read in large chunks with only the matching lines decoded, several files at a time. A 30-day scan of 15 GB of real Claude Code logs went from 32 s to about 8 s, and to about 0.5 s on a repeat run thanks to a new scan cache (byte offsets only, in the OS cache dir; `--no-cache` to skip it). `scripts/bench.mjs` benchmarks the scan on a synthetic log tree.
+
 ## [0.1.0] - unreleased
 
 First release.

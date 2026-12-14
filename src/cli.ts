@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ALL_SOURCES, hasAgentActivity, loadDemoTimeline, loadRepoTimeline, type SourceName } from './load.js';
+import { defaultCacheDir } from './readers/scan-cache.js';
 import { EXPORT_FLAGS } from './render/options.js';
 import { formatStats } from './stats.js';
 import { assertTimeline, type Timeline } from './timeline/schema.js';
@@ -37,6 +38,7 @@ Options
   --save-json FILE      Also write the normalized Timeline JSON
   --from-json FILE      Use a saved Timeline JSON instead of reading logs
   --all-projects        Scan every Claude Code project dir (slower; for repos edited from elsewhere)
+  --no-cache            Don't use or update the scan cache (offsets only, in the OS cache dir)
   --demo                Use the bundled synthetic dataset
 
 Export (needs ffmpeg and a Chrome-family browser; default: MP4 + PNG poster)
@@ -144,6 +146,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
         ...(v.since && { since: parseWhen(v.since, now) }),
         ...(v.until && { until: parseWhen(v.until, now, true) }),
         ...(v['all-projects'] && { allProjects: true }),
+        ...(!v['no-cache'] && { cacheDir: defaultCacheDir() }),
         ...(!v.quiet &&
           process.stderr.isTTY && {
             onProgress: (src: string, done: number, total: number) => {
@@ -224,6 +227,7 @@ function parse(argv: string[]) {
       'save-json': { type: 'string' },
       'from-json': { type: 'string' },
       'all-projects': { type: 'boolean' },
+      'no-cache': { type: 'boolean' },
       demo: { type: 'boolean' },
       format: { type: 'string' },
       aspect: { type: 'string' },

@@ -23,6 +23,8 @@ export interface LoadOptions {
   allProjects?: boolean;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
+  /** Scan cache directory (the CLI uses the OS cache dir). No cache when unset. */
+  cacheDir?: string;
   onProgress?: ReaderContext['onProgress'];
 }
 
@@ -61,6 +63,7 @@ export async function loadRepoTimeline(opts: LoadOptions = {}): Promise<LoadResu
   if (opts.claudeProjectsDir) ctx.claudeProjectsDir = opts.claudeProjectsDir;
   if (opts.codexSessionsDir) ctx.codexSessionsDir = opts.codexSessionsDir;
   if (opts.onProgress) ctx.onProgress = opts.onProgress;
+  if (opts.cacheDir) ctx.cacheDir = opts.cacheDir;
 
   const results: ReaderResult[] = [];
   if (sources.includes('claude')) results.push(await readClaude(ctx));
