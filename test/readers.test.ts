@@ -83,7 +83,10 @@ test('shell helpers', () => {
   assert.deepEqual(rmTargets('echo rm nothing'), []);
   assert.deepEqual(parseApplyPatch('no patch'), []);
   const moved = parseApplyPatch('*** Begin Patch\n*** Update File: a.ts\n*** Move to: b.ts\n-x\n+y\n+z\n*** End Patch');
-  assert.deepEqual(moved, [{ path: 'b.ts', op: 'edit', add: 2, del: 1 }]);
+  assert.deepEqual(moved, [
+    { path: 'a.ts', op: 'delete', add: 0, del: 0 },
+    { path: 'b.ts', op: 'create', add: 2, del: 1 },
+  ]);
   assert.deepEqual(countHunks([{ lines: [' a', '-b', '+c', '+d'] }]), { add: 2, del: 1 });
   assert.equal(countHunks('nope'), undefined);
   assert.equal(lineCount(''), 0);

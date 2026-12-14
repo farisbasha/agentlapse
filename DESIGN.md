@@ -46,7 +46,9 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
   - `Edit {file_path}` maps to `edit`, with +/- counted from `toolUseResult.structuredPatch[].lines` prefixes. If there is no result, the counts fall back to the `old_string`/`new_string` line counts.
   - `Write {file_path}` maps to `create` or `edit`, using `toolUseResult.type` (`create`/`update`).
   - `Bash {command}` maps to `bash`, or to `delete` for `rm`/`git rm` targets inside the repo.
-  - `MultiEdit {file_path, edits}` and `NotebookEdit {notebook_path}` map to `edit`. These two are **unverified**, because no local samples exist.
+  - `MultiEdit {file_path, edits[]}` maps to `edit`. Its +/- counts come from the result's `structuredPatch`, falling back to the summed `old_string`/`new_string` line counts.
+  - `NotebookEdit {notebook_path, new_source, edit_mode}` maps to `edit`. For `insert` and `replace`, `+` is the `new_source` line count. The old cell is not in the input, so there is no `-` count.
+  - No local samples of `MultiEdit` or `NotebookEdit` exist. Both are tested against hand-made fixtures built from the documented tool inputs (`test/formats.test.ts`).
   - `Grep`/`Glob` with a file `path` map to `read`.
 - Errored tool results (`is_error`) are dropped.
 - Agents:
@@ -69,8 +71,16 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
 - `session_meta.payload.cwd` and `turn_context.payload.cwd` give the working directory.
 - `response_item/function_call {name: "exec_command", arguments: "{cmd, workdir}"}` maps to `bash`.
 - `event_msg/exec_command_end.parsed_cmd[] {type: read|list_files|search, path}` maps to `read`.
-- `apply_patch` (`*** Add/Update/Delete File:` headers, whether in a `custom_tool_call` input or an `exec_command` heredoc) maps to `create`/`edit`/`delete` with +/- counts. This mapping is **unverified**, because none of the local sessions contain it. It is implemented from the documented patch format.
-- TODO: subagent/agent-team sessions, once their log shape is observable.
+- `apply_patch` maps to `create`/`edit`/`delete` with +/- counts. It is parsed from four places: a `custom_tool_call` input (the current freeform tool), a `function_call` named `apply_patch` with `{input}`, a `shell` command array `["apply_patch", patch]`, and an `exec_command` heredoc.
+  - Parsing follows upstream's grammar (`codex-rs/core/assets/tools/apply_patch.lark`): `*** Add/Update/Delete File:`, `@@` context, `*** End of File`, `*** Environment ID:`, and CRLF line endings.
+  - `*** Move to:` becomes a `delete` of the old path plus a `create` of the new one.
+  - None of the local sessions contain `apply_patch`, so it is tested against hand-made fixtures.
+- `local_shell_call {action: {command[], working_directory}}` is handled like `exec_command`.
+- Subagents: implemented from upstream `SessionMeta`/`SessionSource` (`codex-rs/protocol/src/protocol.rs`). No local sample exists.
+  - A spawned agent's `session_meta.payload.source` is `{subagent: {thread_spawn: {parent_thread_id, depth, agent_role, agent_nickname}}}`, or `{subagent: "review" | "compact" | "memory_consolidation"}`, or `{subagent: {other}}`. Newer versions also have a top-level `parent_thread_id` and `agent_role`.
+  - The agent links to `parent_thread_id`, which is the parent's `session_meta.payload.id`. Its `type` is `agent_role`, a built-in when it is `default`, `explorer`, `worker` or one of the subagent kinds. Other roles are custom and are hidden in hashed mode. `agent_nickname` is never read.
+  - A subagent whose parent never touched the repo is promoted to a top-level agent.
+  - Child and forked rollouts may start with history inherited from the parent. So files are read oldest first, and tool calls are deduped by `call_id` across files.
 
 ### git
 - `git log --reverse --no-renames --numstat --summary --format=...` gives one `commit` event per file, with `add`/`del` and `change` (A/M/D).

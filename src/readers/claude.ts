@@ -247,6 +247,11 @@ class ClaudeFileParser {
               }
             } else if (c.name === 'Write') {
               ev.add = lineCount(input.content);
+            } else if (c.name === 'NotebookEdit') {
+              // {notebook_path, new_source, cell_id?, cell_type?, edit_mode?: replace|insert|delete}.
+              // The old cell source is not in the input, so only additions are known.
+              const mode = input.edit_mode ?? 'replace';
+              if (mode === 'insert' || mode === 'replace') ev.add = lineCount(input.new_source);
             }
             evs.push(ev);
           }
