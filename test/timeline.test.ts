@@ -141,3 +141,33 @@ test('custom subagent type names are hidden in hashed mode', () => {
   const real = buildTimeline([raw], { hashPaths: false });
   assert.equal(real.agents[1]?.label, 'acme-payroll-auditor');
 });
+
+test('nested subagents get ids parents-first, even when a child acts before its parent', async () => {
+  const { buildViewerHtml } = await import('../src/view/build.js');
+  const agents = [
+    { key: 'codex:p', source: 'codex' as const, role: 'session' as const },
+    { key: 'codex:c1', source: 'codex' as const, role: 'subagent' as const, parentKey: 'codex:p' },
+    { key: 'codex:c2', source: 'codex' as const, role: 'subagent' as const, parentKey: 'codex:c1', type: 'explorer', typeBuiltIn: true },
+    { key: 'codex:c3', source: 'codex' as const, role: 'subagent' as const, parentKey: 'codex:c2' },
+    // a cycle cannot be resolved: both are promoted to top level
+    { key: 'codex:x', source: 'codex' as const, role: 'subagent' as const, parentKey: 'codex:y' },
+    { key: 'codex:y', source: 'codex' as const, role: 'subagent' as const, parentKey: 'codex:x' },
+  ];
+  const ev = (t: number, agentKey: string) => ({ t: Date.UTC(2026, 11, 1, 10, t), agentKey, kind: 'edit' as const, path: `src/${agentKey.slice(6)}.ts` });
+  // c3 acts first, then c2, then c1, then the parent.
+  const events = [ev(1, 'codex:c3'), ev(2, 'codex:c2'), ev(3, 'codex:c1'), ev(4, 'codex:p'), ev(5, 'codex:x'), ev(6, 'codex:y')];
+  const tl = buildTimeline([{ agents, events, notes: [] }], { salt: 's' });
+  assert.deepEqual(
+    tl.agents.map((a) => `${a.id}:${a.role}:${a.parent ?? ''}:${a.label}`).sort(),
+    [
+      'codex-1:session::Codex 1',
+      'codex-1.1:subagent:codex-1:Subagent 1.1',
+      'codex-1.1.1:subagent:codex-1.1:explorer',
+      'codex-1.1.1.1:subagent:codex-1.1.1:Subagent 1.1.1.1',
+      'codex-2:session::Codex 2',
+      'codex-3:session::Codex 3',
+    ].sort(),
+  );
+  assert.equal(tl.events[0]?.agent, 'codex-1.1.1.1');
+  assert.ok(buildViewerHtml(tl, {}).length > 1000, 'the viewer builds');
+});

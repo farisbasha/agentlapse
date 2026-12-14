@@ -80,7 +80,7 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
     const a = rawAgents.get(k);
     return !a?.parentKey || !firstSeen.has(a.parentKey);
   };
-  for (const key of order.filter(isTop)) {
+  const addTop = (key: string) => {
     const a = rawAgents.get(key) as RawAgent;
     const n = (counters[a.source] ?? 0) + 1;
     counters[a.source] = n;
@@ -99,29 +99,46 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
     };
     if (type) agent.type = type;
     agents.push(agent);
-  }
-  for (const key of order.filter((k) => !isTop(k))) {
-    const a = rawAgents.get(key) as RawAgent;
-    const parentId = idOf.get(a.parentKey as string) as string;
-    const n = (subCounters.get(parentId) ?? 0) + 1;
-    subCounters.set(parentId, n);
-    const parent = agents.find((x) => x.id === parentId) as Agent;
-    const id = `${parentId}.${n}`;
-    idOf.set(key, id);
-    const type = showType(a) ? a.type : undefined;
-    const agent: Agent = {
-      id,
-      source: a.source,
-      role: 'subagent',
-      parent: parentId,
-      label: type ?? `Subagent ${parent.label.split(' ').pop()}.${n}`,
-      color: parent.color,
-      first: 0,
-      last: 0,
-      events: 0,
-    };
-    if (type) agent.type = type;
-    agents.push(agent);
+  };
+  for (const key of order.filter(isTop)) addTop(key);
+  // Subagents can be nested (Codex agents spawn agents), and a child may act before its
+  // parent: assign ids parents-first, in passes. Anything left unresolved (a cycle) is
+  // promoted to top level.
+  let rest = order.filter((k) => !isTop(k));
+  while (rest.length) {
+    const deferred: string[] = [];
+    for (const key of rest) {
+      const a = rawAgents.get(key) as RawAgent;
+      const parentId = idOf.get(a.parentKey as string);
+      const parent = parentId === undefined ? undefined : agents.find((x) => x.id === parentId);
+      if (parentId === undefined || !parent) {
+        deferred.push(key);
+        continue;
+      }
+      const n = (subCounters.get(parentId) ?? 0) + 1;
+      subCounters.set(parentId, n);
+      const id = `${parentId}.${n}`;
+      idOf.set(key, id);
+      const type = showType(a) ? a.type : undefined;
+      const agent: Agent = {
+        id,
+        source: a.source,
+        role: 'subagent',
+        parent: parentId,
+        label: type ?? `Subagent ${parentId.slice(parentId.indexOf('-') + 1)}.${n}`,
+        color: parent.color,
+        first: 0,
+        last: 0,
+        events: 0,
+      };
+      if (type) agent.type = type;
+      agents.push(agent);
+    }
+    if (deferred.length === rest.length) {
+      for (const key of deferred) addTop(key);
+      break;
+    }
+    rest = deferred;
   }
   const agentById = new Map(agents.map((a) => [a.id, a]));
 
