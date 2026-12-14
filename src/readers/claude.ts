@@ -7,13 +7,14 @@
  *   <projects>/<encoded-cwd>/<sessionId>/subagents/agent-<id>.meta.json {agentType, ...}
  * Each line: {type, timestamp, sessionId, cwd, isSidechain, agentId?, message, toolUseResult?}
  */
-import { createReadStream } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { type FileHandle, open, readdir, readFile, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import type { EventKind } from '../timeline/schema.js';
 import { encodeClaudeProjectDir, extOf, isInside, prefilterNeedles, toRepoPath } from '../util/paths.js';
+import { VERSION } from '../version.js';
+import { scanLines } from './linescan.js';
+import { hashTail, ScanCache, TAIL_BYTES } from './scan-cache.js';
 import { countHunks, lineCount, rmTargets } from './shell.js';
 import { emptyResult, type RawAgent, type RawEvent, type ReaderContext, type ReaderResult } from './types.js';
 
@@ -22,7 +23,7 @@ export function defaultClaudeProjectsDir(): string {
   return path.join(base, 'projects');
 }
 
-interface SessionFile {
+export interface SessionFile {
   file: string;
   sessionId: string;
   /** set for subagent files */
@@ -129,64 +130,100 @@ interface ToolResult {
   is_error?: boolean;
 }
 
+const TOOL_USE = Buffer.from('"tool_use"');
+const TOOL_RESULT = Buffer.from('"tool_result"');
+/** Files scanned at once. Reads are disk-bound; a few in flight is enough to keep the disk busy. */
+const SCAN_CONCURRENCY = 4;
+
 /**
- * Parse one transcript file. `seenToolIds` dedupes tool uses that resumed or
- * forked sessions copy into several files. Exported for tests.
+ * What one transcript file contributes, before cross-file dedupe. Parsing a file
+ * depends on that file alone, so files can be read in parallel and merged in a
+ * fixed order afterwards.
  */
-export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: ReaderResult, seenToolIds = new Set<string>()): Promise<void> {
-  const sessionKey = `claude:${sf.sessionId}`;
-  const ownKey = sf.agentId ? `${sessionKey}/${sf.agentId}` : sessionKey;
-  const agents = new Map<string, RawAgent>();
-  const subType = sf.agentId ? await readSubagentType(sf.metaFile) : undefined;
-  const pending = new Map<string, RawEvent[]>();
-  const needles = prefilterNeedles(ctx.roots);
-  const events: RawEvent[] = [];
-  const dropped = new Set<RawEvent>();
+export interface ClaudeFileParse {
+  events: RawEvent[];
+  /** Tool use id of each event (same index as `events`). */
+  eventIds: Array<string | undefined>;
+  /** Events whose tool result was an error. */
+  dropped: Set<RawEvent>;
+  /** Every tool use id seen in a parsed line, in order. */
+  toolIds: string[];
+  agents: Map<string, RawAgent>;
+}
 
-  const agentFor = (line: Line): string => {
-    let key = ownKey;
-    let role: RawAgent['role'] = sf.agentId ? 'subagent' : 'session';
-    // Older transcripts inlined sidechains into the main file.
-    if (!sf.agentId && line.isSidechain && typeof line.agentId === 'string') {
-      key = `${sessionKey}/${line.agentId}`;
-      role = 'subagent';
-    }
-    if (!agents.has(key)) {
-      const a: RawAgent = { key, source: 'claude', role };
-      if (role === 'subagent') {
-        a.parentKey = sessionKey;
-        if (key === ownKey && subType) {
-          a.type = subType.type;
-          a.typeBuiltIn = subType.builtIn;
-        }
-      }
-      agents.set(key, a);
-    }
-    return key;
-  };
+/** Line-by-line state machine for one transcript file. */
+class ClaudeFileParser {
+  readonly r: ClaudeFileParse = { events: [], eventIds: [], dropped: new Set(), toolIds: [], agents: new Map() };
+  private readonly pending = new Map<string, RawEvent[]>();
+  private readonly ids = new Set<string>();
+  private readonly sessionKey: string;
+  private readonly ownKey: string;
 
-  const rl = createInterface({ input: createReadStream(sf.file, { encoding: 'utf8' }), crlfDelay: Number.POSITIVE_INFINITY });
-  for await (const raw of rl) {
-    // Cheap prefilter: only parse lines that mention the repo, or that may carry an error result for a pending tool use.
-    const mentions = needles.some((r) => raw.includes(r));
-    if (!mentions && !(pending.size > 0 && raw.includes('"tool_result"'))) continue;
+  constructor(
+    private readonly sf: SessionFile,
+    private readonly ctx: ReaderContext,
+    private readonly subType: { type: string; builtIn: boolean } | undefined,
+  ) {
+    this.sessionKey = `claude:${sf.sessionId}`;
+    this.ownKey = sf.agentId ? `${this.sessionKey}/${sf.agentId}` : this.sessionKey;
+  }
+
+  get hasPending(): boolean {
+    return this.pending.size > 0;
+  }
+
+  /**
+   * Handle one raw line that mentions the repo (or may carry a pending tool result).
+   * Returns false when the line cannot matter (no tool use or result in it), so callers
+   * need not remember it.
+   */
+  feed(raw: Buffer): boolean {
+    if (raw.indexOf(TOOL_USE) === -1 && raw.indexOf(TOOL_RESULT) === -1) return false;
     let line: Line;
     try {
-      line = JSON.parse(raw) as Line;
+      line = JSON.parse(raw.toString('utf8')) as Line;
     } catch {
-      continue; // malformed / truncated line
+      return true; // malformed / truncated line
     }
-    if (!line || typeof line !== 'object') continue;
+    if (line && typeof line === 'object') this.handle(line);
+    return true;
+  }
+
+  private agentFor(line: Line): string {
+    let key = this.ownKey;
+    let role: RawAgent['role'] = this.sf.agentId ? 'subagent' : 'session';
+    // Older transcripts inlined sidechains into the main file.
+    if (!this.sf.agentId && line.isSidechain && typeof line.agentId === 'string') {
+      key = `${this.sessionKey}/${line.agentId}`;
+      role = 'subagent';
+    }
+    if (!this.r.agents.has(key)) {
+      const a: RawAgent = { key, source: 'claude', role };
+      if (role === 'subagent') {
+        a.parentKey = this.sessionKey;
+        if (key === this.ownKey && this.subType) {
+          a.type = this.subType.type;
+          a.typeBuiltIn = this.subType.builtIn;
+        }
+      }
+      this.r.agents.set(key, a);
+    }
+    return key;
+  }
+
+  private handle(line: Line): void {
+    const { ctx, r, pending } = this;
     const content = line.message?.content;
-    if (!Array.isArray(content)) continue;
+    if (!Array.isArray(content)) return;
     const t = Date.parse(line.timestamp ?? '');
 
     if (line.type === 'assistant' && Number.isFinite(t)) {
       for (const c of content as ToolUse[]) {
         if (c?.type !== 'tool_use' || typeof c.name !== 'string') continue;
         if (typeof c.id === 'string') {
-          if (seenToolIds.has(c.id)) continue;
-          seenToolIds.add(c.id);
+          if (this.ids.has(c.id)) continue;
+          this.ids.add(c.id);
+          r.toolIds.push(c.id);
         }
         const input = c.input && typeof c.input === 'object' ? c.input : {};
         const evs: RawEvent[] = [];
@@ -197,7 +234,7 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
           // Grep/Glob paths are usually directories; only keep ones that look like files.
           if (rel && (c.name === 'Grep' || c.name === 'Glob') && !extOf(rel)) rel = undefined;
           if (rel) {
-            const ev: RawEvent = { t, agentKey: agentFor(line), kind: spec.kind, path: rel };
+            const ev: RawEvent = { t, agentKey: this.agentFor(line), kind: spec.kind, path: rel };
             if (c.name === 'Edit') {
               ev.add = lineCount(input.new_string);
               ev.del = lineCount(input.old_string);
@@ -217,14 +254,17 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
           const cmd = input.command;
           for (const target of rmTargets(cmd)) {
             const rel = toRepoPath(target, ctx.roots, line.cwd);
-            if (rel) evs.push({ t, agentKey: agentFor(line), kind: 'delete', path: rel });
+            if (rel) evs.push({ t, agentKey: this.agentFor(line), kind: 'delete', path: rel });
           }
-          if (evs.length === 0 && (isInside(line.cwd, ctx.roots) || ctx.roots.some((r) => cmd.includes(r)))) {
-            evs.push({ t, agentKey: agentFor(line), kind: 'bash' });
+          if (evs.length === 0 && (isInside(line.cwd, ctx.roots) || ctx.roots.some((root) => cmd.includes(root)))) {
+            evs.push({ t, agentKey: this.agentFor(line), kind: 'bash' });
           }
         }
         if (evs.length) {
-          events.push(...evs);
+          for (const ev of evs) {
+            r.events.push(ev);
+            r.eventIds.push(typeof c.id === 'string' ? c.id : undefined);
+          }
           if (typeof c.id === 'string') pending.set(c.id, evs);
         }
       }
@@ -235,18 +275,18 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
         if (!evs) continue;
         pending.delete(c.tool_use_id);
         if (c.is_error) {
-          for (const ev of evs) dropped.add(ev);
+          for (const ev of evs) r.dropped.add(ev);
           continue;
         }
-        const r = line.toolUseResult;
-        if (!r || typeof r !== 'object' || evs.length !== 1) continue;
+        const res = line.toolUseResult;
+        if (!res || typeof res !== 'object' || evs.length !== 1) continue;
         const ev = evs[0] as RawEvent;
-        const res = r as { type?: unknown; structuredPatch?: unknown; content?: unknown };
+        const tr = res as { type?: unknown; structuredPatch?: unknown };
         if (ev.kind === 'create' || ev.kind === 'edit') {
-          if (res.type === 'update') ev.kind = 'edit';
-          if (res.type === 'create') ev.kind = 'create';
+          if (tr.type === 'update') ev.kind = 'edit';
+          if (tr.type === 'create') ev.kind = 'create';
           // Write/create results carry no hunks: keep the input line count.
-          const counts = ev.kind === 'edit' ? countHunks(res.structuredPatch) : undefined;
+          const counts = ev.kind === 'edit' ? countHunks(tr.structuredPatch) : undefined;
           if (counts) {
             ev.add = counts.add;
             ev.del = counts.del;
@@ -255,17 +295,132 @@ export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: R
       }
     }
   }
-  const kept = events.filter((e) => !dropped.has(e));
+}
+
+/** Read the given [offset, length] ranges, coalescing nearby ones into one read. */
+async function readRanges(fh: FileHandle, flat: number[], each: (line: Buffer, offset: number) => void): Promise<void> {
+  const GAP = 64 * 1024;
+  const MAX = 8 * 1024 * 1024;
+  for (let i = 0; i < flat.length; ) {
+    const start = flat[i] as number;
+    let end = start + (flat[i + 1] as number);
+    let j = i + 2;
+    while (j < flat.length && (flat[j] as number) - end <= GAP && (flat[j] as number) + (flat[j + 1] as number) - start <= MAX) {
+      end = (flat[j] as number) + (flat[j + 1] as number);
+      j += 2;
+    }
+    const buf = Buffer.allocUnsafe(end - start);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, start);
+    for (let k = i; k < j; k += 2) {
+      const off = (flat[k] as number) - start;
+      const len = flat[k + 1] as number;
+      if (off + len > bytesRead) return; // file shrank under us
+      each(buf.subarray(off, off + len), flat[k] as number);
+    }
+    i = j;
+  }
+}
+
+async function tailHash(fh: FileHandle, at: number): Promise<string> {
+  const from = Math.max(0, at - TAIL_BYTES);
+  const buf = Buffer.alloc(at - from);
+  const { bytesRead } = await fh.read(buf, 0, buf.length, from);
+  return hashTail(buf.subarray(0, bytesRead));
+}
+
+/**
+ * Parse one transcript file on its own. With a cache, an unchanged file re-reads
+ * only the lines that mattered last time, and a file that only grew is resumed
+ * from where the last scan stopped. Exported for tests.
+ */
+export async function parseClaudeFile(sf: SessionFile, ctx: ReaderContext, cache?: ScanCache): Promise<ClaudeFileParse> {
+  const subType = sf.agentId ? await readSubagentType(sf.metaFile) : undefined;
+  const parser = new ClaudeFileParser(sf, ctx, subType);
+  let fh: FileHandle;
+  try {
+    fh = await open(sf.file, 'r');
+  } catch {
+    return parser.r;
+  }
+  try {
+    const st = await fh.stat();
+    const lines: number[] = [];
+    let start = 0;
+    const entry = cache?.get(sf.file);
+    let unchanged = false;
+    if (entry && entry.scanned <= st.size) {
+      unchanged = entry.size === st.size && entry.mtimeMs === st.mtimeMs;
+      if (unchanged || (st.size > entry.size && (await tailHash(fh, entry.scanned)) === entry.tail)) {
+        await readRanges(fh, entry.lines, (buf, off) => {
+          if (parser.feed(buf)) lines.push(off, buf.length);
+        });
+        start = entry.scanned;
+      } else unchanged = false;
+    }
+    let resume = start;
+    if (!unchanged || entry?.scanned !== st.size) {
+      const needles = prefilterNeedles(ctx.roots).map((n) => Buffer.from(n));
+      resume = await scanLines(fh, start, {
+        needles,
+        extra: TOOL_RESULT,
+        extraActive: () => parser.hasPending,
+        onLine: (buf, off, complete) => {
+          if (parser.feed(buf) && complete) lines.push(off, buf.length);
+        },
+      });
+    }
+    if (cache) {
+      if (unchanged && resume === entry?.scanned) cache.touch(sf.file);
+      else cache.set(sf.file, { size: st.size, mtimeMs: st.mtimeMs, scanned: resume, tail: await tailHash(fh, resume), lines });
+    }
+  } finally {
+    await fh.close();
+  }
+  return parser.r;
+}
+
+/** Add one file's parse to the result, skipping tool uses already counted from an earlier file. */
+function mergeClaudeFile(p: ClaudeFileParse, out: ReaderResult, seenToolIds: Set<string>): void {
+  const kept: RawEvent[] = [];
+  p.events.forEach((e, i) => {
+    const id = p.eventIds[i];
+    if (!p.dropped.has(e) && !(id !== undefined && seenToolIds.has(id))) kept.push(e);
+  });
+  for (const id of p.toolIds) seenToolIds.add(id);
   if (kept.length === 0) return;
   out.events.push(...kept);
   const used = new Set(kept.map((e) => e.agentKey));
-  for (const a of agents.values()) if (used.has(a.key)) out.agents.push(a);
+  for (const a of p.agents.values()) if (used.has(a.key)) out.agents.push(a);
   // Make sure the parent session exists so subagents can attach to it even if it never touched the repo.
-  for (const a of agents.values()) {
+  for (const a of p.agents.values()) {
     if (used.has(a.key) && a.parentKey && !out.agents.some((x) => x.key === a.parentKey)) {
       out.agents.push({ key: a.parentKey, source: 'claude', role: 'session' });
     }
   }
+}
+
+/**
+ * Parse one transcript file into `out`. `seenToolIds` dedupes tool uses that
+ * resumed or forked sessions copy into several files. Exported for tests.
+ */
+export async function readClaudeFile(sf: SessionFile, ctx: ReaderContext, out: ReaderResult, seenToolIds = new Set<string>()): Promise<void> {
+  mergeClaudeFile(await parseClaudeFile(sf, ctx), out, seenToolIds);
+}
+
+/** Run `fn` over `items` with at most `limit` in flight; results keep the input order. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>, onDone?: (done: number) => void): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i] as T);
+      onDone?.(++done);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 export async function readClaude(ctx: ReaderContext): Promise<ReaderResult> {
@@ -289,11 +444,19 @@ export async function readClaude(ctx: ReaderContext): Promise<ReaderResult> {
     all.push(...list);
   }
   const files = all.length;
+  const cache = ctx.cacheDir ? new ScanCache(ctx.cacheDir, `claude\0${VERSION}\0${ctx.roots.join('\0')}`) : undefined;
+  const parses = await mapLimit(
+    all,
+    SCAN_CONCURRENCY,
+    (sf) => parseClaudeFile(sf, ctx, cache),
+    (done) => {
+      if (ctx.onProgress && (done % 25 === 0 || done === files)) ctx.onProgress('claude', done, files);
+    },
+  );
+  cache?.save();
+  // Merge in the sorted order, so dedupe attributes copied tool uses the same way every run.
   const seenToolIds = new Set<string>();
-  for (let i = 0; i < all.length; i++) {
-    await readClaudeFile(all[i] as SessionFile, ctx, out, seenToolIds);
-    if (ctx.onProgress && (i % 25 === 24 || i === all.length - 1)) ctx.onProgress('claude', i + 1, files);
-  }
+  for (const p of parses) mergeClaudeFile(p, out, seenToolIds);
   // A session may appear twice (parent pushed for a subagent, then its own file); dedupe.
   const seen = new Map<string, RawAgent>();
   for (const a of out.agents) if (!seen.has(a.key) || (a.type && !seen.get(a.key)?.type)) seen.set(a.key, a);

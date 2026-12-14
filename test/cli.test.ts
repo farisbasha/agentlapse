@@ -10,6 +10,10 @@ import { loadRepoTimeline } from '../src/load.js';
 import { PKG } from './helpers.js';
 
 const run = promisify(execFile);
+// Keep the CLI's scan cache out of the user's cache dir.
+const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'agentlapse-cache-'));
+process.env.AGENTLAPSE_CACHE_DIR = cacheDir;
+process.on('exit', () => rmSync(cacheDir, { recursive: true, force: true }));
 
 function capture() {
   const out: string[] = [];

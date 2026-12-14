@@ -97,7 +97,7 @@ export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}):
       last: 0,
       events: 0,
     };
-    if (showType(a)) agent.type = a.type as string;
+    if (type) agent.type = type;
     agents.push(agent);
   }
   for (const key of order.filter((k) => !isTop(k))) {

@@ -66,6 +66,7 @@ agentlapse is built so that its output is safe to post.
 - **No prompt text, ever.** Prompts, model responses, file contents, shell command text, commit messages, emails and branch names are never stored in the timeline. The readers parse edits in memory only to count `+`/`-` lines, then drop the text.
 - **Hashed paths by default.** Every file and folder name in what agentlapse writes (HTML, video, GIF, JSON) is replaced with a pronounceable pseudonym. The extension is kept so languages keep their colours. The salt is random per run, so names can't be reversed with a dictionary. Pass `--real-paths` only for files you keep to yourself.
 - **Opaque agent ids.** Real session ids never appear. Agents are renumbered `Claude 1`, `Codex 2`, and so on, and git authors become `Human 1`.
+- **Scan cache, offsets only.** To make repeat runs fast, agentlapse keeps one small file per repo in your OS cache dir (`~/Library/Caches/agentlapse`, `~/.cache/agentlapse` or `%LOCALAPPDATA%\agentlapse\Cache`). It holds file sizes, timestamps and byte offsets, never paths, ids or log content. Delete it any time, or pass `--no-cache`.
 - **Your logs, your repo.** agentlapse only reads your own local logs. The launch GIF above is synthetic.
 
 ## Examples
@@ -114,6 +115,7 @@ Reading and privacy:
 | `--hash-paths` / `--real-paths` | Pseudonymous paths (default) or real ones |
 | `--all-projects` | Scan every Claude Code project dir, for repos edited from sessions started elsewhere |
 | `--demo` | Use the synthetic dataset |
+| `--no-cache` | Don't use or update the scan cache (see Privacy) |
 | `--from-json FILE`, `--save-json FILE` | Load or save the normalized Timeline |
 | `--title TEXT`, `--theme dark\|light` | HUD and title-card text, colour theme |
 | `--out FILE`, `--open`, `-q` | Output path, open when done, quieter output |
@@ -132,7 +134,7 @@ Export:
 
 Exports are deterministic: the same timeline and options give byte-identical files on the same machine.
 
-Environment: `AGENTLAPSE_CHROME` (browser binary), `AGENTLAPSE_FFMPEG` (ffmpeg binary), `AGENTLAPSE_TMP` (where frames are staged).
+Environment: `AGENTLAPSE_CHROME` (browser binary), `AGENTLAPSE_FFMPEG` (ffmpeg binary), `AGENTLAPSE_TMP` (where frames are staged), `AGENTLAPSE_CACHE_DIR` (scan cache location).
 
 ## FAQ
 

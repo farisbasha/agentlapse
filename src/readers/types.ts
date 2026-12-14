@@ -50,6 +50,8 @@ export interface ReaderContext {
   onProgress?: (source: 'claude' | 'codex', done: number, total: number) => void;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
+  /** Directory for the scan cache (see scan-cache.ts). No cache when unset. */
+  cacheDir?: string;
 }
 
 export function emptyResult(): ReaderResult {
