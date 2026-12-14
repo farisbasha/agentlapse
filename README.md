@@ -75,8 +75,12 @@ agentlapse is built so that its output is safe to post.
 # The last week of this repo, as an HTML timelapse
 npx agentlapse --since 7d --open
 
-# A 15-second GIF for your README (under 8 MB, 800 px wide)
+# A 15-second GIF for your README (under 8 MB, 800 px wide).
+# It prints the Markdown/HTML snippet to paste, e.g. ![agentlapse timelapse](docs/timelapse.gif)
 npx agentlapse export --gif --duration 15 --out docs/timelapse.gif
+
+# Last week only, ending yesterday
+npx agentlapse --since 7d --until 1d --open
 
 # 1080p MP4 plus a 1080x1920 vertical cut for X / Shorts / Reels
 npx agentlapse export --mp4 --vertical --title "Building v2 with 4 agents"
@@ -110,7 +114,7 @@ Reading and privacy:
 | Option | |
 |---|---|
 | `--repo DIR` | Repo to visualize (default: the current directory) |
-| `--since WHEN`, `--until WHEN` | ISO date or relative: `7d`, `12h`, `2w` |
+| `--since WHEN`, `--until WHEN` | ISO date or relative to now: `30m`, `12h`, `7d`, `2w` |
 | `--agents LIST` | Sources to read: `claude,codex,git` (default: all) |
 | `--hash-paths` / `--real-paths` | Pseudonymous paths (default) or real ones |
 | `--all-projects` | Scan every Claude Code project dir, for repos edited from sessions started elsewhere |

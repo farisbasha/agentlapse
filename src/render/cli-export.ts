@@ -2,6 +2,7 @@
  * `agentlapse export`: flags -> render plans -> files, with a progress bar.
  * Called from src/cli.ts with an already loaded (and privacy-filtered) Timeline.
  */
+import path from 'node:path';
 import type { Timeline } from '../timeline/schema.js';
 import { render } from './index.js';
 import { type ExportFlagValues, resolveExportOptions } from './options.js';
@@ -14,7 +15,30 @@ export interface ExportIO {
 
 const mb = (n: number): string => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
-export async function runExport(timeline: Timeline, values: ExportFlagValues & { quiet?: boolean }, io: ExportIO): Promise<number> {
+/**
+ * Lines telling the user how to embed what was just exported: a Markdown and an
+ * HTML snippet for the first GIF, with its path relative to `cwd` (forward slashes,
+ * as READMEs need). Empty when no GIF was written.
+ */
+export function shareHint(files: string[], cwd: string, title?: string): string[] {
+  const gif = files.find((f) => f.toLowerCase().endsWith('.gif'));
+  if (!gif) return [];
+  let rel = path.relative(cwd, gif);
+  if (path.isAbsolute(rel)) rel = gif; // another drive on Windows
+  rel = rel.split(path.sep).join('/');
+  const url = /[\s()<>]/.test(rel) ? `<${rel}>` : rel;
+  const text = (title?.trim() || 'agentlapse timelapse').replace(/\s*\n\s*/g, ' ');
+  const alt = text.replace(/[[\]]/g, ' ');
+  const altAttr = text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const src = rel.replace(/"/g, '%22');
+  return [
+    'Share it: paste one of these into your README (paths relative to this folder):',
+    `  ![${alt}](${url})`,
+    `  <img src="${src}" width="800" alt="${altAttr}">`,
+  ];
+}
+
+export async function runExport(timeline: Timeline, values: ExportFlagValues & { quiet?: boolean; title?: string }, io: ExportIO): Promise<number> {
   let plans: ReturnType<typeof resolveExportOptions>;
   try {
     plans = resolveExportOptions(values, timeline.meta.demo ? 'agentlapse-demo' : 'agentlapse');
@@ -22,6 +46,7 @@ export async function runExport(timeline: Timeline, values: ExportFlagValues & {
     io.err(`agentlapse: ${(e as Error).message}`);
     return 2;
   }
+  const written: string[] = [];
   for (const plan of plans) {
     const bar = values.quiet ? undefined : createProgressBar();
     if (!values.quiet)
@@ -46,11 +71,14 @@ export async function runExport(timeline: Timeline, values: ExportFlagValues & {
       if (res.gif && !res.gif.fits)
         io.err(`agentlapse: warning: GIF is ${mb(res.gif.bytes)}, over the budget even at the smallest settings; try --duration 10`);
       for (const f of res.files) io.out(f);
+      written.push(...res.files);
     } catch (e) {
       bar?.done();
       io.err(`agentlapse: ${(e as Error).message}`);
       return 1;
     }
   }
+  // stderr, so stdout stays a plain list of written files.
+  if (!values.quiet) for (const line of shareHint(written, process.cwd(), values.title)) io.err(line);
   return 0;
 }
