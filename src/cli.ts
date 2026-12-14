@@ -25,8 +25,8 @@ Commands
 
 Options
   --repo DIR            Repo to visualize (default: current directory)
-  --since WHEN          Start time: ISO date or relative (7d, 12h, 2w)
-  --until WHEN          End time: ISO date or relative
+  --since WHEN          Start time: ISO date or relative to now (30m, 12h, 7d, 2w)
+  --until WHEN          End time: ISO date or relative (--since 14d --until 7d)
   --agents LIST         Sources to read: claude,codex,git (default: all)
   --hash-paths          Replace file and folder names with pseudonyms (default)
   --real-paths          Show real paths (only for files you keep to yourself)
@@ -139,12 +139,16 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
         if (bad.length) throw new Error(`unknown --agents value(s): ${bad.join(', ')} (use claude,codex,git)`);
       }
       const now = Date.now();
+      const since = v.since ? parseWhen(v.since, now) : undefined;
+      const until = v.until ? parseWhen(v.until, now, true) : undefined;
+      if (since !== undefined && until !== undefined && since > until)
+        throw new Error(`--since ${v.since} is after --until ${v.until} (relative values count back from now: --since 7d --until 1d)`);
       const res = await loadRepoTimeline({
         repo: v.repo ?? process.cwd(),
         sources,
         hashPaths,
-        ...(v.since && { since: parseWhen(v.since, now) }),
-        ...(v.until && { until: parseWhen(v.until, now, true) }),
+        ...(since !== undefined && { since }),
+        ...(until !== undefined && { until }),
         ...(v['all-projects'] && { allProjects: true }),
         ...(!v['no-cache'] && { cacheDir: defaultCacheDir() }),
         ...(!v.quiet &&
@@ -203,6 +207,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
     `${s.agents} agent(s), ${s.files} file(s), ${s.events} event(s)${timeline.meta.privacy.hashedPaths ? ' · paths hashed (use --real-paths to show names)' : ''}`,
   );
   io.out(out);
+  say('Share it: "agentlapse export --gif" (same options) writes a README-sized GIF and prints the snippet to embed it.');
   if (v.open) openInBrowser(out);
   return 0;
 }

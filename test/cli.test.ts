@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { main, parseWhen } from '../src/cli.js';
 import { loadRepoTimeline } from '../src/load.js';
+import { shareHint } from '../src/render/cli-export.js';
 import { PKG } from './helpers.js';
 
 const run = promisify(execFile);
@@ -32,6 +33,30 @@ test('parseWhen', () => {
   assert.equal(parseWhen('2026-12-01', now), Date.parse('2026-12-01'));
   assert.equal(parseWhen('2026-12-01', now, true), Date.parse('2026-12-02') - 1);
   assert.throws(() => parseWhen('yesterday-ish'), /cannot parse/);
+  assert.equal(parseWhen('30m', now), now - 30 * 60_000);
+  assert.equal(parseWhen('2w', now), now - 14 * 86_400_000);
+  assert.equal(parseWhen('1.5h', now), now - 90 * 60_000);
+  assert.equal(parseWhen(' 7D ', now), now - 7 * 86_400_000);
+  assert.throws(() => parseWhen('-7d', now), /cannot parse/);
+});
+
+test('--since after --until is rejected', async () => {
+  const c = capture();
+  assert.equal(await main(['stats', '--repo', os.tmpdir(), '--since', '1d', '--until', '7d', '--agents', 'git'], c.io), 1);
+  assert.match(c.err.join('\n'), /--since 1d is after --until 7d/);
+});
+
+test('share hint after export: Markdown and HTML snippets for the GIF', () => {
+  const cwd = path.resolve('/work/repo');
+  const lines = shareHint([path.join(cwd, 'docs', 'timelapse.mp4'), path.join(cwd, 'docs', 'timelapse.gif')], cwd);
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], '  ![agentlapse timelapse](docs/timelapse.gif)');
+  assert.equal(lines[2], '  <img src="docs/timelapse.gif" width="800" alt="agentlapse timelapse">');
+  assert.deepEqual(shareHint([path.join(cwd, 'a.mp4'), path.join(cwd, 'a.png')], cwd), [], 'no GIF, no hint');
+  const odd = shareHint([path.join(cwd, 'my clips', 'a.gif')], cwd, 'Building "v2" [fast]');
+  assert.equal(odd[1], '  ![Building "v2"  fast ](<my clips/a.gif>)');
+  assert.equal(odd[2], '  <img src="my clips/a.gif" width="800" alt="Building &quot;v2&quot; [fast]">');
+  assert.equal(shareHint([path.resolve('/work/out.gif')], cwd)[1], '  ![agentlapse timelapse](../out.gif)');
 });
 
 test('help, version, bad input', async () => {
