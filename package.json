@@ -1,6 +1,6 @@
 {
   "name": "agentlapse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Watch your agents build your repo: turn local coding-agent sessions (Claude Code, Codex) and git history into a gource-style timelapse you can scrub, share and export.",
   "keywords": [
     "timelapse",
