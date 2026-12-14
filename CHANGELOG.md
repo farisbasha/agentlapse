@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-14
+
+### Fixed
+- Nested subagents (a Codex agent spawned by another subagent) crashed the timeline builder when the child acted before its parent. Ids are now assigned parents-first, and unresolvable parent links fall back to top-level agents.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
@@ -33,5 +38,6 @@ First release.
 - `agentlapse stats` (text or `--json`) and `agentlapse demo` (bundled synthetic repo).
 - Privacy by default: hashed paths in everything agentlapse writes, no prompt or response text, opaque agent ids, `Human n` for git authors.
 
+[0.2.1]: https://github.com/farisbasha/agentlapse/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/farisbasha/agentlapse/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/farisbasha/agentlapse/releases/tag/v0.1.0
