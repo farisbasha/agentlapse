@@ -46,13 +46,15 @@ export interface PatchFileChange {
 /**
  * Parse an apply_patch envelope (`*** Begin Patch` / `*** Add File: p` /
  * `*** Update File: p` / `*** Delete File: p` / `*** Move to: p`) into per-file
- * changes with +/- line counts.
+ * changes with +/- line counts. Follows the grammar in openai/codex
+ * (codex-rs/core/assets/tools/apply_patch.lark). A move becomes a delete of the
+ * old path plus a create of the new one.
  */
 export function parseApplyPatch(text: string): PatchFileChange[] {
   if (!text.includes('*** Begin Patch')) return [];
   const out: PatchFileChange[] = [];
   let cur: PatchFileChange | undefined;
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const header = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line);
     if (header) {
       const op = header[1] === 'Add' ? 'create' : header[1] === 'Delete' ? 'delete' : 'edit';
@@ -61,8 +63,11 @@ export function parseApplyPatch(text: string): PatchFileChange[] {
       continue;
     }
     const move = /^\*\*\* Move to: (.+)$/.exec(line);
-    if (move && cur) {
+    if (move && cur && cur.op === 'edit') {
+      // A rename: the old path goes away and the hunks apply to the new one.
+      out.splice(out.length - 1, 0, { path: cur.path, op: 'delete', add: 0, del: 0 });
       cur.path = (move[1] ?? '').trim();
+      cur.op = 'create';
       continue;
     }
     if (line.startsWith('*** ')) {

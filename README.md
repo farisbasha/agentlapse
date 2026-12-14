@@ -56,7 +56,7 @@ Everything is read locally, from files that are already on your machine.
 
 Only events whose files are inside the current repo are kept. Claude Code worktrees under `.claude/worktrees/` are folded back into the repo.
 
-Honest status for 0.1: the Claude Code reader is checked against real transcripts. `MultiEdit`/`NotebookEdit` and Codex `apply_patch` follow the documented formats but had no real samples to test against, and Codex subagent sessions are not linked yet. If something looks off with your logs, please [open an issue](https://github.com/farisbasha/agentlapse/issues/new/choose) with the shape (never the content) of the lines involved.
+Honest status: the Claude Code reader and the Codex shell/read parsing are checked against real logs. `MultiEdit`, `NotebookEdit`, Codex `apply_patch` and Codex subagent sessions (linked to their parent through `parent_thread_id`) follow the documented formats and the Codex source. They are tested with hand-made fixtures, because no real samples were available. If something looks off with your logs, please [open an issue](https://github.com/farisbasha/agentlapse/issues/new/choose) with the shape (never the content) of the lines involved.
 
 ## Privacy
 

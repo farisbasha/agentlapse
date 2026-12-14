@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - Much faster log scans. Transcripts are read in large chunks with only the matching lines decoded, several files at a time. A 30-day scan of 15 GB of real Claude Code logs went from 32 s to about 8 s, and to about 0.5 s on a repeat run thanks to a new scan cache (byte offsets only, in the OS cache dir; `--no-cache` to skip it). `scripts/bench.mjs` benchmarks the scan on a synthetic log tree.
 
+### Added
+- Codex subagent sessions are linked to their parent session (`session_meta` `source.subagent.thread_spawn.parent_thread_id`, or a top-level `parent_thread_id`), with the agent role as the subagent type. Custom roles are hidden in hashed mode. Tool calls that a child or forked session inherits from its parent are counted once.
+- Codex: `apply_patch` sent as a function call (`{input}`) and `local_shell_call` items are read.
+
+### Fixed
+- Codex `apply_patch` with CRLF line endings was ignored.
+- Codex `apply_patch` `*** Move to:` now records a delete of the old path and a create of the new one, instead of an edit of the new path only.
+- Claude Code `NotebookEdit` now counts added lines for `insert` and `replace`.
+
 ## [0.1.0] - unreleased
 
 First release.
