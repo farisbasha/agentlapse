@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { ALL_SOURCES, hasAgentActivity, loadDemoTimeline, loadRepoTimeline, type SourceName } from './load.js';
 import { defaultCacheDir } from './readers/scan-cache.js';
 import { EXPORT_FLAGS } from './render/options.js';
-import { formatStats } from './stats.js';
+import { formatStats, formatStatsMarkdown } from './stats.js';
 import { assertTimeline, type Timeline } from './timeline/schema.js';
 import { VERSION } from './version.js';
 import { buildViewerHtml } from './view/build.js';
@@ -35,6 +35,7 @@ Options
   --theme dark|light    Initial theme (default: dark)
   --title TEXT          Title shown in the HUD / title card
   --json                stats: print JSON
+  --markdown            stats: print a Markdown table without paths
   --save-json FILE      Also write the normalized Timeline JSON
   --from-json FILE      Use a saved Timeline JSON instead of reading logs
   --all-projects        Scan every Claude Code project dir (slower; for repos edited from elsewhere)
@@ -117,6 +118,14 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
     io.err('agentlapse: choose either --hash-paths or --real-paths');
     return 2;
   }
+  if (v.markdown && command !== 'stats') {
+    io.err('agentlapse: --markdown requires the stats command');
+    return 2;
+  }
+  if (v.json && v.markdown) {
+    io.err('agentlapse: choose either --json or --markdown');
+    return 2;
+  }
   const say = (s: string) => {
     if (!v.quiet) io.err(s);
   };
@@ -182,7 +191,8 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
   }
 
   if (command === 'stats') {
-    io.out(v.json ? JSON.stringify({ meta: timeline.meta, stats: timeline.stats, agents: timeline.agents }, null, 2) : formatStats(timeline));
+    if (v.json) io.out(JSON.stringify({ meta: timeline.meta, stats: timeline.stats, agents: timeline.agents }, null, 2));
+    else io.out(v.markdown ? formatStatsMarkdown(timeline) : formatStats(timeline));
     return 0;
   }
 
@@ -229,6 +239,7 @@ function parse(argv: string[]) {
       theme: { type: 'string' },
       title: { type: 'string' },
       json: { type: 'boolean' },
+      markdown: { type: 'boolean' },
       'save-json': { type: 'string' },
       'from-json': { type: 'string' },
       'all-projects': { type: 'boolean' },
