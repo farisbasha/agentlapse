@@ -17,14 +17,13 @@ const mb = (n: number): string => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 /**
  * Lines telling the user how to embed what was just exported: a Markdown and an
- * HTML snippet for the first GIF, with its path relative to `cwd` (forward slashes,
- * as READMEs need). Empty when no GIF was written.
+ * HTML snippet for the first GIF or WebP, with its path relative to `cwd`.
  */
 export function shareHint(files: string[], cwd: string, title?: string): string[] {
-  const gif = files.find((f) => f.toLowerCase().endsWith('.gif'));
-  if (!gif) return [];
-  let rel = path.relative(cwd, gif);
-  if (path.isAbsolute(rel)) rel = gif; // another drive on Windows
+  const image = files.find((f) => f.toLowerCase().endsWith('.gif')) ?? files.find((f) => f.toLowerCase().endsWith('.webp'));
+  if (!image) return [];
+  let rel = path.relative(cwd, image);
+  if (path.isAbsolute(rel)) rel = image; // another drive on Windows
   rel = rel.split(path.sep).join('/');
   const url = /[\s()<>]/.test(rel) ? `<${rel}>` : rel;
   const text = (title?.trim() || 'agentlapse timelapse').replace(/\s*\n\s*/g, ' ');

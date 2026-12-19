@@ -59,6 +59,13 @@ test('share hint after export: Markdown and HTML snippets for the GIF', () => {
   assert.equal(shareHint([path.resolve('/work/out.gif')], cwd)[1], '  ![agentlapse timelapse](../out.gif)');
 });
 
+test('share hint offers WebP when no GIF was requested', () => {
+  const cwd = path.resolve('/work/repo');
+  const webp = path.join(cwd, 'demo.webp');
+  assert.equal(shareHint([webp], cwd)[1], '  ![agentlapse timelapse](demo.webp)');
+  assert.equal(shareHint([webp, path.join(cwd, 'demo.gif')], cwd)[1], '  ![agentlapse timelapse](demo.gif)');
+});
+
 test('help, version, bad input', async () => {
   let c = capture();
   assert.equal(await main(['--help'], c.io), 0);

@@ -6,7 +6,7 @@
  *   const { values } = parseArgs({ options: { ...EXPORT_FLAGS, ...common }, ... });
  *   const plans = resolveExportOptions(values);   // one RenderOptions-like plan per output
  *
- * Flags: --gif --mp4 --webm --poster --vertical, --size, --duration, --fps,
+ * Flags: --gif --mp4 --webm --webp --poster --vertical, --size, --duration, --fps,
  * --theme, --title, --no-cards, --gif-max-mb, --out (and the list forms
  * --format mp4,gif and --aspect 9:16).
  */
@@ -80,6 +80,7 @@ export const EXPORT_FLAGS = {
   gif: { type: 'boolean' },
   mp4: { type: 'boolean' },
   webm: { type: 'boolean' },
+  webp: { type: 'boolean' },
   poster: { type: 'boolean' },
   vertical: { type: 'boolean' },
   size: { type: 'string' },
@@ -93,6 +94,7 @@ export interface ExportFlagValues {
   gif?: boolean;
   mp4?: boolean;
   webm?: boolean;
+  webp?: boolean;
   poster?: boolean;
   vertical?: boolean;
   size?: string;
@@ -103,7 +105,7 @@ export interface ExportFlagValues {
   'no-cards'?: boolean;
   'gif-max-mb'?: string;
   out?: string;
-  /** Legacy list form: "mp4,gif,webm,png". */
+  /** Legacy list form: "mp4,gif,webm,webp,png". */
   format?: string;
   /** Legacy: "16:9", "9:16" or "1:1". */
   aspect?: string;
@@ -145,12 +147,14 @@ export function resolveExportOptions(values: ExportFlagValues, defaultOut = 'age
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean)) {
     const fmt = f === 'poster' ? 'png' : f;
-    if (fmt !== 'mp4' && fmt !== 'gif' && fmt !== 'webm' && fmt !== 'png') throw new RangeError(`--format: unknown format "${f}" (mp4, gif, webm, png)`);
+    if (fmt !== 'mp4' && fmt !== 'gif' && fmt !== 'webm' && fmt !== 'webp' && fmt !== 'png')
+      throw new RangeError(`--format: unknown format "${f}" (mp4, gif, webm, webp, png)`);
     formats.push(fmt);
   }
   if (values.mp4) formats.push('mp4');
   if (values.gif) formats.push('gif');
   if (values.webm) formats.push('webm');
+  if (values.webp) formats.push('webp');
   if (values.poster) formats.push('png');
   formats = [...new Set(formats)];
   if (formats.length === 0) formats = values.vertical ? [] : ['mp4', 'png'];

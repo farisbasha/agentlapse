@@ -1,5 +1,5 @@
 /**
- * ffmpeg detection and encoding (MP4 / WebM / GIF) from a numbered PNG frame
+ * ffmpeg detection and encoding (MP4 / WebM / WebP / GIF) from a numbered PNG frame
  * sequence. Output is byte-for-byte reproducible for the same frames and
  * ffmpeg build: bitexact flags, no metadata, fixed encoder settings.
  */
@@ -30,7 +30,7 @@ export class FfmpegMissingError extends Error {
 export interface FfmpegInfo {
   path: string;
   version: string;
-  encoders: { libx264: boolean; libvpxVp9: boolean; gif: boolean };
+  encoders: { libx264: boolean; libvpxVp9: boolean; libwebpAnim: boolean; gif: boolean };
 }
 
 let cached: FfmpegInfo | undefined;
@@ -51,6 +51,7 @@ export function findFfmpeg(env: NodeJS.ProcessEnv = process.env): FfmpegInfo {
       encoders: {
         libx264: /\slibx264\s/.test(list),
         libvpxVp9: /\slibvpx-vp9\s/.test(list),
+        libwebpAnim: /\slibwebp_anim\s/.test(list),
         gif: /\sgif\s/.test(list),
       },
     };
@@ -93,6 +94,10 @@ export function mp4Args(dir: string, fps: number, out: string, opts: { crf?: num
 
 export function webmArgs(dir: string, fps: number, out: string): string[] {
   return [...frameInput(dir, fps), '-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', ...BITEXACT, out];
+}
+
+export function webpArgs(dir: string, fps: number, out: string): string[] {
+  return [...frameInput(dir, fps), '-c:v', 'libwebp_anim', '-lossless', '0', '-q:v', '70', '-loop', '0', ...BITEXACT, out];
 }
 
 /** One rung of the GIF size ladder. */

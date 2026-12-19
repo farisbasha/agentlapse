@@ -91,6 +91,25 @@ describe('render end to end (fixture scene)', { skip: skip ? `needs Chrome + ffm
     for (let i = 0; i < a.files.length; i++) assert.equal(sha(a.files[i] as string), sha(b.files[i] as string), `${a.files[i]} differs between runs`);
   });
 
+  it('writes a looping WebP or reports a missing animation encoder', async () => {
+    const out = join(dir, 'loop.webp');
+    const options = { timeline, out, width: 320, durationSec: 1, fps: 6, viewerHtml: SCENE, tmpDir: dir, cards: false };
+    const rendering = render({ ...options, formats: ['webp'] });
+    if (!findFfmpeg().encoders.libwebpAnim) {
+      await assert.rejects(rendering, /libwebp_anim/);
+      return;
+    }
+    const result = await rendering;
+    assert.deepEqual(result.files, [out]);
+    const file = readFileSync(out);
+    assert.equal(file.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(file.toString('ascii', 8, 12), 'WEBP');
+    const animation = file.indexOf('ANIM');
+    assert.ok(animation > 0);
+    assert.equal(file.readUInt16LE(animation + 12), 0, 'loop forever');
+    assert.ok(file.indexOf('ANMF') > animation && file.lastIndexOf('ANMF') > file.indexOf('ANMF'), 'multiple frames');
+  });
+
   it('renders the vertical cut', async () => {
     const r = await render({ timeline, out: join(dir, 'v.mp4'), aspect: '9:16', width: 180, durationSec: 1, fps: 6, viewerHtml: SCENE, tmpDir: dir });
     assert.deepEqual([r.width, r.height], [180, 320]);

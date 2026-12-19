@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { gifArgs, gifLadder, mp4Args } from '../src/render/ffmpeg.js';
+import { gifArgs, gifLadder, mp4Args, webpArgs } from '../src/render/ffmpeg.js';
 import { outputPaths, pickUiScale } from '../src/render/index.js';
 import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
 import { formatBar } from '../src/render/progress.js';
@@ -35,6 +35,17 @@ describe('export options', () => {
     const [p] = resolveExportOptions({ gif: true });
     assert.deepEqual(p?.formats, ['gif']);
     assert.equal(p?.width, 1280);
+  });
+
+  it('selects WebP by flag or format list and deduplicates mixed outputs', () => {
+    assert.deepEqual(resolveExportOptions({ webp: true })[0]?.formats, ['webp']);
+    const [plan] = resolveExportOptions({ format: 'webp,mp4', webp: true, poster: true });
+    assert.deepEqual(plan?.formats, ['webp', 'mp4', 'png']);
+    assert.deepEqual(outputPaths('demo.webp', plan?.formats ?? []), {
+      webp: resolve('demo.webp'),
+      mp4: resolve('demo.mp4'),
+      png: resolve('demo.png'),
+    });
   });
 
   it('--vertical adds a 1080x1920 MP4 plan', () => {
@@ -79,6 +90,15 @@ describe('export options', () => {
 });
 
 describe('ffmpeg args', () => {
+  it('encodes an endlessly looping WebP from the numbered frames', () => {
+    const args = webpArgs('/frames', 12, '/out.webp');
+    assert.ok(args.includes(join('/frames', '%05d.png')));
+    assert.equal(args.at(-1), '/out.webp');
+    assert.match(args.join(' '), /-framerate 12 /);
+    assert.match(args.join(' '), /-c:v libwebp_anim -lossless 0 -q:v 70 -loop 0 /);
+    assert.match(args.join(' '), /-fflags \+bitexact .* -map_metadata -1 /);
+  });
+
   it('GIF ladder trades fps, colours, then width and never exceeds the caps', () => {
     const l = gifLadder(800, 15);
     assert.deepEqual(l[0], { fps: 15, width: 800, colors: 256 });
