@@ -85,6 +85,58 @@ test('stats --demo --json', async () => {
   assert.ok(j.stats.files > 200);
 });
 
+test('stats --markdown shows only demo counts and active time in either path mode', async () => {
+  for (const mode of ['--hash-paths', '--real-paths']) {
+    const c = capture();
+    assert.equal(await main(['stats', '--demo', '--markdown', mode], c.io), 0);
+    assert.equal(
+      c.out.join('\n'),
+      `| Agents | Files | Edits | Lines | Active time |
+| ---: | ---: | ---: | ---: | ---: |
+| 24 | 263 | 2087 | +66700 / -22257 | 2d 14h |`,
+    );
+  }
+});
+
+test('stats --markdown rejects malformed saved counts without echoing their values', async () => {
+  const dir = tmp();
+  try {
+    const file = path.join(dir, 'timeline.json');
+    const stats = {
+      agents: 1,
+      files: 2,
+      byKind: { edit: 1, create: 1, delete: 0 },
+      linesAdded: 3,
+      linesDeleted: 0,
+      activeMs: 60000,
+    };
+    for (const invalid of [{ agents: 'private' }, { byKind: undefined }, { byKind: { ...stats.byKind, edit: 'private' } }, { activeMs: 'private' }]) {
+      const saved = { meta: { schema: 1 }, agents: [], files: [], events: [], stats: { ...stats, ...invalid } };
+      writeFileSync(file, JSON.stringify(saved));
+      const c = capture();
+      assert.equal(await main(['stats', '--from-json', file, '--markdown'], c.io), 1);
+      assert.deepEqual(c.out, []);
+      assert.match(c.err.join('\n'), /invalid timeline/);
+      assert.doesNotMatch(c.err.join('\n'), /private/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--markdown only applies to stats', async () => {
+  const c = capture();
+  assert.equal(await main(['view', '--markdown', '--from-json', 'missing.json'], c.io), 2);
+  assert.match(c.err.join('\n'), /--markdown.*stats/);
+});
+
+test('stats rejects conflicting Markdown and JSON output', async () => {
+  const c = capture();
+  assert.equal(await main(['stats', '--demo', '--markdown', '--json'], c.io), 2);
+  assert.match(c.err.join('\n'), /--json.*--markdown/);
+  assert.deepEqual(c.out, []);
+});
+
 test('demo writes HTML; --save-json / --from-json round trip; export reports renderer errors cleanly', async () => {
   const dir = tmp();
   try {

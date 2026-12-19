@@ -91,6 +91,9 @@ npx agentlapse export --theme light --fps 60 --size 1440p --no-cards
 # Only Claude Code sessions, plus a summary in the terminal
 npx agentlapse stats --agents claude
 
+# Preview a PR table with synthetic data
+npx agentlapse stats --demo --markdown
+
 # Save the normalized timeline (hashed) and render it later, elsewhere
 npx agentlapse view --save-json timeline.json
 npx agentlapse export --from-json timeline.json --gif
@@ -106,7 +109,7 @@ agentlapse [view|export|stats|demo] [options]
 |---|---|
 | `view` (default) | Writes a self-contained, scrubbable HTML timelapse (`agentlapse.html`) |
 | `export` | Renders video: MP4 (H.264), WebM, GIF and a PNG poster |
-| `stats` | Prints a summary: agents, files, events by kind, lines, hottest files (`--json` for JSON) |
+| `stats` | Prints activity, line counts and the busiest files. Use `--json` for JSON or `--markdown` for a table of counts and active time without paths. |
 | `demo` | Same as `view --demo`: the bundled synthetic repo |
 
 Reading and privacy:

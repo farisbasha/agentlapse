@@ -10,6 +10,20 @@ function dur(ms: number): string {
 
 const day = (t: number) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 
+export function formatStatsMarkdown({ stats: s }: Timeline): string {
+  // Saved timelines can contain arbitrary values in stats.
+  const counts = [s.agents, s.files, s.byKind?.edit, s.byKind?.create, s.byKind?.delete, s.linesAdded, s.linesDeleted];
+  if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0) || !Number.isFinite(s.activeMs) || s.activeMs < 0) {
+    throw new Error('invalid timeline: expected numeric counts and active time for Markdown');
+  }
+  const edits = s.byKind.edit + s.byKind.create + s.byKind.delete;
+  return [
+    '| Agents | Files | Edits | Lines | Active time |',
+    '| ---: | ---: | ---: | ---: | ---: |',
+    `| ${s.agents} | ${s.files} | ${edits} | +${s.linesAdded} / -${s.linesDeleted} | ${dur(s.activeMs)} |`,
+  ].join('\n');
+}
+
 /** Human-readable summary (paths follow the timeline's privacy mode). */
 export function formatStats(tl: Timeline): string {
   const s = tl.stats;
