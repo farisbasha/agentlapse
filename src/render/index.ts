@@ -1,5 +1,5 @@
 /**
- * Video renderer: Timeline -> MP4 (H.264) / WebM / README-sized GIF / PNG poster.
+ * Video renderer: Timeline -> MP4 (H.264) / WebM / animated WebP / README-sized GIF / PNG poster.
  *
  * How it works:
  *  1. Build the self-contained viewer HTML (`buildViewerHtml`) and open it in
@@ -22,11 +22,11 @@ import { pathToFileURL } from 'node:url';
 import { assertTimeline, type Timeline } from '../timeline/schema.js';
 import { cardOverlayScript, cardStats } from './cards.js';
 import { Chrome } from './chrome.js';
-import { encodeGif, FfmpegMissingError, findFfmpeg, mp4Args, runFfmpeg, webmArgs } from './ffmpeg.js';
+import { encodeGif, FfmpegMissingError, findFfmpeg, mp4Args, runFfmpeg, webmArgs, webpArgs } from './ffmpeg.js';
 import { sizeFor } from './options.js';
 import { planFrames } from './schedule.js';
 
-export type RenderFormat = 'mp4' | 'gif' | 'webm' | 'png';
+export type RenderFormat = 'mp4' | 'gif' | 'webm' | 'webp' | 'png';
 export type RenderAspect = '16:9' | '9:16' | '1:1';
 export type RenderTheme = 'dark' | 'light';
 
@@ -101,7 +101,7 @@ export class RendererNotImplementedError extends Error {
 export { ChromeMissingError } from './chrome.js';
 export { FfmpegMissingError } from './ffmpeg.js';
 
-const KNOWN_EXT = new Set(['.mp4', '.gif', '.webm', '.png']);
+const KNOWN_EXT = new Set(['.mp4', '.gif', '.webm', '.webp', '.png']);
 
 const SCALES = [3, 2, 1.5, 1.25, 1];
 
@@ -158,6 +158,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
   const ff = videoFormats.length ? findFfmpeg() : undefined;
   if (ff && formats.includes('mp4') && !ff.encoders.libx264) throw new FfmpegMissingError('with libx264 for MP4');
   if (ff && formats.includes('webm') && !ff.encoders.libvpxVp9) throw new FfmpegMissingError('with libvpx-vp9 for WebM');
+  if (ff && formats.includes('webp') && !ff.encoders.libwebpAnim) throw new FfmpegMissingError('with libwebp_anim for animated WebP');
   if (ff && formats.includes('gif') && !ff.encoders.gif) throw new FfmpegMissingError('with the gif encoder');
 
   const schedule = planFrames({ durationSec, fps, cards: options.cards !== false });
@@ -238,6 +239,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
       const bin = ff!.path;
       if (f === 'mp4') await runFfmpeg(bin, mp4Args(framesDir, fps, out));
       else if (f === 'webm') await runFfmpeg(bin, webmArgs(framesDir, fps, out));
+      else if (f === 'webp') await runFfmpeg(bin, webpArgs(framesDir, fps, out));
       else if (f === 'gif') {
         const r = await encodeGif(bin, framesDir, fps, out, options.gifMaxBytes ?? 8 * 1024 * 1024, Math.min(options.gifWidth ?? 800, width));
         gifInfo = { ...r.step, bytes: r.bytes, fits: r.fits };
