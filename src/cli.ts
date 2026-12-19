@@ -131,6 +131,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
   };
 
   let timeline: Timeline;
+  let markdown: string | undefined;
   try {
     const hashPaths = !v['real-paths'];
     const useDemo = command === 'demo' || v.demo === true;
@@ -180,6 +181,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
         }
       }
     }
+    if (v.markdown) markdown = formatStatsMarkdown(timeline);
   } catch (e) {
     io.err(`agentlapse: ${(e as Error).message}`);
     return 1;
@@ -192,7 +194,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
 
   if (command === 'stats') {
     if (v.json) io.out(JSON.stringify({ meta: timeline.meta, stats: timeline.stats, agents: timeline.agents }, null, 2));
-    else io.out(v.markdown ? formatStatsMarkdown(timeline) : formatStats(timeline));
+    else io.out(markdown ?? formatStats(timeline));
     return 0;
   }
 
