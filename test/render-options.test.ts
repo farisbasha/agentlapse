@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { loadDemoTimeline } from '../src/load.js';
+import { runExport } from '../src/render/cli-export.js';
 import {
   assertFfmpegEncoders,
   FfmpegEncoderMissingError,
@@ -11,7 +13,7 @@ import {
   mp4Args,
   webpArgs,
 } from '../src/render/ffmpeg.js';
-import { outputPaths, pickUiScale } from '../src/render/index.js';
+import { outputPaths, pickUiScale, type RenderOptions, type RenderResult, sceneHtml } from '../src/render/index.js';
 import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
 import { formatBar } from '../src/render/progress.js';
 
@@ -171,5 +173,54 @@ describe('ffmpeg args', () => {
   it('progress bar', () => {
     assert.equal(formatBar(0.5, 10), '█████░░░░░  50%');
     assert.equal(formatBar(2, 4), '████ 100%');
+  });
+});
+
+function parseViewerOptions(html: string): Record<string, unknown> {
+  const m = /<script id="agentlapse-options" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(m?.[1], 'embedded viewer options script missing');
+  return JSON.parse(m[1]) as Record<string, unknown>;
+}
+
+describe('export idle-gap forwarding', () => {
+  it('forwards idleGapMs from runExport to the renderer and viewer HTML', async () => {
+    const timeline = loadDemoTimeline();
+    const captured: RenderOptions[] = [];
+    const fakeRender = async (opts: RenderOptions): Promise<RenderResult> => {
+      captured.push(opts);
+      return { files: [], frames: 0, captured: 0, width: opts.width ?? 1920, height: opts.height ?? 1080, fps: 30, elapsedMs: 0 };
+    };
+    const io = { out: () => {}, err: () => {} };
+
+    const gap5m = 5 * 60 * 1000;
+    const gap20m = 20 * 60 * 1000;
+    const gap2h = 2 * 60 * 60 * 1000;
+
+    for (const value of [gap5m, gap2h, gap20m, undefined]) {
+      const code = await runExport(timeline, { quiet: true, poster: true }, io, value, fakeRender);
+      assert.equal(code, 0);
+    }
+
+    const [cap5m, cap2h, cap20m, capDefault] = captured;
+    assert.ok(cap5m && cap2h && cap20m && capDefault);
+    assert.equal(cap5m.idleGapMs, gap5m);
+    assert.equal(cap2h.idleGapMs, gap2h);
+    assert.equal(cap20m.idleGapMs, gap20m);
+    assert.equal('idleGapMs' in capDefault, false);
+
+    const html5m = await sceneHtml(cap5m, 'dark');
+    const html2h = await sceneHtml(cap2h, 'dark');
+    const html20m = await sceneHtml(cap20m, 'dark');
+    const htmlDefault = await sceneHtml(capDefault, 'dark');
+
+    const opts5m = parseViewerOptions(html5m);
+    const opts2h = parseViewerOptions(html2h);
+    const opts20m = parseViewerOptions(html20m);
+    const optsDefault = parseViewerOptions(htmlDefault);
+
+    assert.equal(opts5m.idleGapMs, gap5m);
+    assert.equal(opts2h.idleGapMs, gap2h);
+    assert.equal(opts20m.idleGapMs, gap20m);
+    assert.equal('idleGapMs' in optsDefault, false);
   });
 });

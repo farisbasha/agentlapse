@@ -140,6 +140,10 @@ async function loadViewerHtml(timeline: Timeline, theme: RenderTheme, idleGapMs?
   return mod.buildViewerHtml(timeline, { theme, chrome: false, autoplay: false, idleGapMs });
 }
 
+export function sceneHtml(options: RenderOptions, theme: RenderTheme): Promise<string> | string {
+  return options.viewerHtml ?? loadViewerHtml(options.timeline, theme, options.idleGapMs);
+}
+
 export async function render(options: RenderOptions): Promise<RenderResult> {
   const t0 = Date.now();
   assertTimeline(options.timeline);
@@ -175,7 +179,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
 
   try {
     report(0, { frame: 0, frames: total, phase: 'setup' });
-    const html = options.viewerHtml ?? (await loadViewerHtml(options.timeline, theme, options.idleGapMs));
+    const html = await sceneHtml(options, theme);
     const htmlPath = join(work, 'scene.html');
     writeFileSync(htmlPath, html);
 
