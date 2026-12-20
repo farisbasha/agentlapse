@@ -19,7 +19,7 @@ Usage
 
 Commands
   view     Build a self-contained, scrubbable HTML timelapse (default)
-  export   Render video/GIF via the renderer (mp4, gif, webm)
+  export   Render video or animation (mp4, gif, webm, webp)
   stats    Print a summary of agent activity
   demo     Same as "view --demo": a synthetic repo, no logs needed
 
@@ -30,7 +30,7 @@ Options
   --agents LIST         Sources to read: claude,codex,git (default: all)
   --hash-paths          Replace file and folder names with pseudonyms (default)
   --real-paths          Show real paths (only for files you keep to yourself)
-  --out FILE            Output file (view: .html, export: .mp4/.gif/.webm or a directory)
+  --out FILE            Output file (view: .html, export: .mp4/.gif/.webm/.webp or a directory)
   --open                Open the HTML in your browser when done
   --theme dark|light    Initial theme (default: dark)
   --title TEXT          Title shown in the HUD / title card
@@ -43,14 +43,14 @@ Options
   --demo                Use the bundled synthetic dataset
 
 Export (needs ffmpeg and a Chrome-family browser; default: MP4 + PNG poster)
-  --gif / --mp4 / --webm / --poster   Pick outputs (combine freely)
+  --gif / --mp4 / --webm / --webp / --poster   Pick outputs (combine freely)
   --vertical            Also render a 1080x1920 MP4 for Shorts/Reels/X
   --size SIZE           1080p (default), 720p, 4k, vertical, square or WxH
   --duration SEC        Video length in seconds, cards included (default: 30)
   --fps N               Frames per second (default: 30; GIF-only: 15)
   --no-cards            Skip the title and end cards
   --gif-max-mb N        GIF size budget in MB (default: 8)
-  --format LIST         Same as the flags above as a list: mp4,gif,webm,png
+  --format LIST         Same as the flags above as a list: mp4,gif,webm,webp,png
   --aspect RATIO        16:9, 9:16 or 1:1
   -q, --quiet           Less output
   -h, --help            Show this help

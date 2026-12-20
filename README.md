@@ -35,7 +35,7 @@ npx agentlapse export --gif     # a README-sized GIF (needs ffmpeg + Chrome)
 
 No agent logs on this machine? `npx agentlapse demo --open` plays the bundled synthetic repo.
 
-Requirements: Node 20+. The HTML view needs nothing else. Video and GIF export also need [ffmpeg](https://ffmpeg.org/download.html) and a Chrome-family browser (Chrome, Chromium, Edge or Brave) that is already installed. Nothing is downloaded.
+Requirements: Node 20+. The HTML view needs nothing else. Video, GIF and WebP export also need [ffmpeg](https://ffmpeg.org/download.html) and a Chrome-family browser (Chrome, Chromium, Edge or Brave) that is already installed. Animated WebP requires the `libwebp_anim` encoder. Nothing is downloaded.
 
 ## What you see
 
@@ -78,6 +78,9 @@ npx agentlapse --since 7d --open
 # A 15-second GIF for your README (under 8 MB, 800 px wide).
 # It prints the Markdown/HTML snippet to paste, e.g. ![agentlapse timelapse](docs/timelapse.gif)
 npx agentlapse export --gif --duration 15 --out docs/timelapse.gif
+
+# A looping WebP of the synthetic demo
+npx agentlapse export --demo --webp --size 720p --duration 10 --out docs/demo.webp
 
 # Last week only, ending yesterday
 npx agentlapse --since 7d --until 1d --open
@@ -131,13 +134,15 @@ Export:
 
 | Option | Default | |
 |---|---|---|
-| `--gif`, `--mp4`, `--webm`, `--poster` | MP4 + poster | Pick outputs; combine freely |
+| `--gif`, `--mp4`, `--webm`, `--webp`, `--poster` | MP4 + poster | Pick one or more outputs. WebP loops indefinitely. |
 | `--vertical` | off | Also render a 1080x1920 MP4 |
 | `--size SIZE` | `1080p` | `480p`, `720p`, `1080p`, `1440p`, `4k`, `vertical`, `square` or `WxH` |
 | `--duration SEC` | `30` | Video length, title and end cards included |
 | `--fps N` | `30` (GIF-only: `15`) | Frames per second |
 | `--no-cards` | cards on | Skip the title and end cards |
 | `--gif-max-mb N` | `8` | GIF budget. agentlapse lowers frame rate, colours, then width until it fits |
+
+You can also pass a comma-separated list such as `--format webp,png` for an animated WebP and a still poster. The GIF size budget applies only to GIFs.
 
 Exports are deterministic: the same timeline and options give byte-identical files on the same machine.
 
