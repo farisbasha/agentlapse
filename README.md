@@ -120,6 +120,7 @@ Reading and privacy:
 | Option | |
 |---|---|
 | `--repo DIR` | Repo to visualize (default: the current directory) |
+| `--idle-gap TIME` | Compress long idle gaps in the viewer and export (default `20m`) |
 | `--since WHEN`, `--until WHEN` | ISO date or relative to now: `30m`, `12h`, `7d`, `2w` |
 | `--agents LIST` | Sources to read: `claude,codex,git` (default: all) |
 | `--hash-paths` / `--real-paths` | Pseudonymous paths (default) or real ones |

@@ -4,6 +4,8 @@ import { AGENT_COLORS } from '../palette.js';
 import { assertTimeline, type Timeline } from '../timeline/schema.js';
 
 export interface ViewerOptions {
+  /** Gaps longer than this are compressed (default: 20 minutes). */
+  idleGapMs?: number;
   /** Initial theme. Default 'dark'. */
   theme?: 'dark' | 'light';
   /** Title shown in the HUD (default: meta.repo). User-supplied text only. */
@@ -58,6 +60,7 @@ export function buildViewerHtml(timeline: Timeline, opts: ViewerOptions = {}): s
   script = script.replace(/<\/script/gi, '<\\/script');
   const title = opts.title ?? timeline.meta.repo;
   const options: Record<string, unknown> = { theme: opts.theme ?? 'dark', title };
+  if (opts.idleGapMs !== undefined) options.idleGapMs = opts.idleGapMs;
   if (opts.durationSec) options.durationSec = opts.durationSec;
   if (opts.chrome === false) options.chrome = false;
   if (opts.autoplay === false) options.autoplay = false;
