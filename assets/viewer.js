@@ -11,7 +11,7 @@
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   /** @type {Timeline} */
   const data = JSON.parse(/** @type {string} */ ($('agentlapse-data').textContent));
-  /** @type {{theme?:string, title?:string, durationSec?:number, chrome?:boolean, autoplay?:boolean}} */
+  /** @type {{theme?:string, title?:string, durationSec?:number, idleGapMs?:number, chrome?:boolean, autoplay?:boolean}} */
   const options = JSON.parse(/** @type {string} */ ($('agentlapse-options').textContent) || '{}');
 
   // ---------- palette ----------
@@ -98,12 +98,12 @@
   // ---------- time compression ----------
   const events = data.events;
   const N = events.length;
-  const GAP_MAX = 20 * 60 * 1000; // idle gaps longer than this are squashed
+  const GAP_MAX = options.idleGapMs ?? 20 * 60 * 1000; // idle gaps longer than this are squashed
   const GAP_BEAT = 90 * 1000; // ...to this much virtual time
   const vAt = new Float64Array(N);
   for (let i = 1; i < N; i++) {
     const gap = /** @type {Ev} */ (events[i]).t - /** @type {Ev} */ (events[i - 1]).t;
-    vAt[i] = /** @type {number} */ (vAt[i - 1]) + (gap > GAP_MAX ? GAP_BEAT : Math.max(0, gap));
+    vAt[i] = /** @type {number} */ (vAt[i - 1]) + (gap > GAP_MAX ? Math.min(gap, GAP_BEAT) : Math.max(0, gap));
   }
   const V_END = Math.max(1, N ? /** @type {number} */ (vAt[N - 1]) : 1);
   /** total playback seconds at 1x */

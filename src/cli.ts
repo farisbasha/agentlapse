@@ -40,6 +40,7 @@ Options
   --from-json FILE      Use a saved Timeline JSON instead of reading logs
   --all-projects        Scan every Claude Code project dir (slower; for repos edited from elsewhere)
   --no-cache            Don't use or update the scan cache (offsets only, in the OS cache dir)
+  --idle-gap TIME       Compress gaps longer than this (default: 20m)
   --demo                Use the bundled synthetic dataset
 
 Export (needs ffmpeg and a Chrome-family browser; default: MP4 + PNG poster)
@@ -70,14 +71,17 @@ const defaultIO: CliIO = {
   err: (s) => process.stderr.write(`${s}\n`),
 };
 
-/** Parse "7d" / "12h" / "2w" / "30m" (relative to now) or an ISO date. */
-export function parseWhen(s: string, now = Date.now(), endOfDay = false): number {
+function parseRelativeMs(s: string): number | undefined {
   const rel = /^(\d+(?:\.\d+)?)\s*(m|h|d|w)$/i.exec(s.trim());
-  if (rel) {
-    const n = Number(rel[1]);
-    const unit = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[(rel[2] as string).toLowerCase() as 'm' | 'h' | 'd' | 'w'];
-    return now - n * unit;
-  }
+  if (!rel) return undefined;
+  const unit = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[(rel[2] as string).toLowerCase() as 'm' | 'h' | 'd' | 'w'];
+  return Number(rel[1]) * unit;
+}
+
+/** Parse a relative time or an ISO date. */
+export function parseWhen(s: string, now = Date.now(), endOfDay = false): number {
+  const relativeMs = parseRelativeMs(s);
+  if (relativeMs !== undefined) return now - relativeMs;
   const t = Date.parse(s);
   if (!Number.isFinite(t)) throw new Error(`cannot parse date "${s}" (use ISO like 2026-12-01 or relative like 7d)`);
   if (endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(s.trim())) return t + 86_400_000 - 1;
@@ -124,6 +128,12 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
   }
   if (v.json && v.markdown) {
     io.err('agentlapse: choose either --json or --markdown');
+    return 2;
+  }
+  const idleGap = v['idle-gap'];
+  const idleGapMs = idleGap === undefined ? undefined : parseRelativeMs(idleGap);
+  if (idleGap !== undefined && (idleGapMs === undefined || !Number.isFinite(idleGapMs) || idleGapMs <= 0)) {
+    io.err('agentlapse: --idle-gap expects a positive duration like 5m or 2h');
     return 2;
   }
   const say = (s: string) => {
@@ -201,12 +211,12 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
   const theme = v.theme === 'light' ? 'light' : 'dark';
   if (command === 'export') {
     const { runExport } = await import('./render/cli-export.js');
-    return runExport(timeline, v, io);
+    return runExport(timeline, v, io, idleGapMs);
   }
 
   // view / demo
   const out = path.resolve(v.out ?? (timeline.meta.demo ? 'agentlapse-demo.html' : 'agentlapse.html'));
-  const html = buildViewerHtml(timeline, { theme, ...(v.title && { title: v.title }) });
+  const html = buildViewerHtml(timeline, { theme, ...(idleGapMs !== undefined && { idleGapMs }), ...(v.title && { title: v.title }) });
   try {
     mkdirSync(path.dirname(out), { recursive: true });
     writeFileSync(out, html);
@@ -232,6 +242,7 @@ function parse(argv: string[]) {
     options: {
       repo: { type: 'string' },
       since: { type: 'string' },
+      'idle-gap': { type: 'string' },
       until: { type: 'string' },
       agents: { type: 'string' },
       'hash-paths': { type: 'boolean' },

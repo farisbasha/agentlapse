@@ -46,6 +46,7 @@ export interface RenderOptions {
   fps?: number;
   /** Target video length in seconds; idle gaps are compressed to fit. Default 30. */
   durationSec?: number;
+  idleGapMs?: number;
   /** Default 'dark'. */
   theme?: RenderTheme;
   /** Optional title card text (user supplied, e.g. --title). */
@@ -131,12 +132,12 @@ export function outputPaths(out: string, formats: RenderFormat[]): Record<Render
   return res;
 }
 
-async function loadViewerHtml(timeline: Timeline, theme: RenderTheme): Promise<string> {
+async function loadViewerHtml(timeline: Timeline, theme: RenderTheme, idleGapMs?: number): Promise<string> {
   // Resolved at runtime so the renderer has no compile-time edge into the viewer.
   const mod = (await import(new URL('../view/build.js', import.meta.url).href)) as {
     buildViewerHtml: (tl: Timeline, opts?: Record<string, unknown>) => string;
   };
-  return mod.buildViewerHtml(timeline, { theme, chrome: false, autoplay: false });
+  return mod.buildViewerHtml(timeline, { theme, chrome: false, autoplay: false, idleGapMs });
 }
 
 export async function render(options: RenderOptions): Promise<RenderResult> {
@@ -177,7 +178,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
 
   try {
     report(0, { frame: 0, frames: total, phase: 'setup' });
-    const html = options.viewerHtml ?? (await loadViewerHtml(options.timeline, theme));
+    const html = options.viewerHtml ?? (await loadViewerHtml(options.timeline, theme, options.idleGapMs));
     const htmlPath = join(work, 'scene.html');
     writeFileSync(htmlPath, html);
 

@@ -150,9 +150,11 @@ test('demo writes HTML; --save-json / --from-json round trip; export reports ren
     const html = path.join(dir, 'd.html');
     const json = path.join(dir, 'd.json');
     let c = capture();
-    assert.equal(await main(['demo', '-q', '--out', html, '--save-json', json], c.io), 0);
+    assert.equal(await main(['demo', '-q', '--out', html, '--save-json', json, '--idle-gap', '5m'], c.io), 0);
     assert.equal(c.out[0], html);
     assert.ok(readFileSync(html, 'utf8').includes('agentlapse-data'));
+    assert.match(readFileSync(html, 'utf8'), /"idleGapMs":300000/);
+    assert.equal(await main(['demo', '--idle-gap', '0m'], capture().io), 2);
     c = capture();
     assert.equal(await main(['stats', '--from-json', json], c.io), 0);
     assert.match(c.out.join('\n'), /orbit-notes \(demo\)/);

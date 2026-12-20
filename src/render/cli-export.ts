@@ -37,7 +37,12 @@ export function shareHint(files: string[], cwd: string, title?: string): string[
   ];
 }
 
-export async function runExport(timeline: Timeline, values: ExportFlagValues & { quiet?: boolean; title?: string }, io: ExportIO): Promise<number> {
+export async function runExport(
+  timeline: Timeline,
+  values: ExportFlagValues & { quiet?: boolean; title?: string },
+  io: ExportIO,
+  idleGapMs?: number,
+): Promise<number> {
   let plans: ReturnType<typeof resolveExportOptions>;
   try {
     plans = resolveExportOptions(values, timeline.meta.demo ? 'agentlapse-demo' : 'agentlapse');
@@ -60,6 +65,7 @@ export async function runExport(timeline: Timeline, values: ExportFlagValues & {
         height: plan.height,
         theme: plan.theme,
         cards: plan.cards,
+        ...(idleGapMs !== undefined && { idleGapMs }),
         ...(plan.fps !== undefined && { fps: plan.fps }),
         ...(plan.durationSec !== undefined && { durationSec: plan.durationSec }),
         ...(plan.title !== undefined && { title: plan.title }),
