@@ -1,6 +1,6 @@
 {
   "name": "agentlapse",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Visualize Claude Code and Codex sessions: a gource-style timelapse of your coding agents and git history that you can scrub in the browser or export as MP4, GIF or WebP. Local-only, zero dependencies.",
   "keywords": [
     "timelapse",

@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-21
 
 ### Added
 - `agentlapse export --webp`: a looping animated WebP (needs ffmpeg's `libwebp_anim` encoder) (#14).
@@ -48,6 +48,7 @@ First release.
 - `agentlapse stats` (text or `--json`) and `agentlapse demo` (bundled synthetic repo).
 - Privacy by default: hashed paths in everything agentlapse writes, no prompt or response text, opaque agent ids, `Human n` for git authors.
 
+[0.3.0]: https://github.com/farisbasha/agentlapse/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/farisbasha/agentlapse/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/farisbasha/agentlapse/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/farisbasha/agentlapse/releases/tag/v0.1.0
