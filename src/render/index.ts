@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 import { assertTimeline, type Timeline } from '../timeline/schema.js';
 import { cardOverlayScript, cardStats } from './cards.js';
 import { Chrome } from './chrome.js';
-import { encodeGif, FfmpegMissingError, findFfmpeg, mp4Args, runFfmpeg, webmArgs, webpArgs } from './ffmpeg.js';
+import { assertFfmpegEncoders, encodeGif, findFfmpeg, mp4Args, runFfmpeg, webmArgs, webpArgs } from './ffmpeg.js';
 import { sizeFor } from './options.js';
 import { planFrames } from './schedule.js';
 
@@ -100,7 +100,7 @@ export class RendererNotImplementedError extends Error {
 }
 
 export { ChromeMissingError } from './chrome.js';
-export { FfmpegMissingError } from './ffmpeg.js';
+export { FfmpegEncoderMissingError, FfmpegMissingError } from './ffmpeg.js';
 
 const KNOWN_EXT = new Set(['.mp4', '.gif', '.webm', '.webp', '.png']);
 
@@ -157,10 +157,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
 
   // Fail fast, before Chrome starts, if ffmpeg or an encoder is missing.
   const ff = videoFormats.length ? findFfmpeg() : undefined;
-  if (ff && formats.includes('mp4') && !ff.encoders.libx264) throw new FfmpegMissingError('with libx264 for MP4');
-  if (ff && formats.includes('webm') && !ff.encoders.libvpxVp9) throw new FfmpegMissingError('with libvpx-vp9 for WebM');
-  if (ff && formats.includes('webp') && !ff.encoders.libwebpAnim) throw new FfmpegMissingError('with libwebp_anim for animated WebP');
-  if (ff && formats.includes('gif') && !ff.encoders.gif) throw new FfmpegMissingError('with the gif encoder');
+  if (ff) assertFfmpegEncoders(ff, formats);
 
   const schedule = planFrames({ durationSec, fps, cards: options.cards !== false });
   const paths = outputPaths(options.out, formats);

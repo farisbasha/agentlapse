@@ -8,21 +8,21 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export class FfmpegMissingError extends Error {
-  constructor(detail = '') {
-    super(
-      [
-        `agentlapse export needs ffmpeg${detail ? ` (${detail})` : ''}, and it was not found.`,
-        '',
-        'Install it, then run the command again:',
-        '  macOS:          brew install ffmpeg',
-        '  Debian/Ubuntu:  sudo apt install ffmpeg',
-        '  Fedora:         sudo dnf install ffmpeg',
-        '  Windows:        winget install Gyan.FFmpeg',
-        '',
-        'Or point agentlapse at a binary: AGENTLAPSE_FFMPEG=/path/to/ffmpeg',
-        'No ffmpeg? `agentlapse view` writes the interactive HTML timelapse without it.',
-      ].join('\n'),
-    );
+  constructor(
+    message = [
+      'agentlapse export needs ffmpeg, and it was not found.',
+      '',
+      'Install it, then run the command again:',
+      '  macOS:          brew install ffmpeg',
+      '  Debian/Ubuntu:  sudo apt install ffmpeg',
+      '  Fedora:         sudo dnf install ffmpeg',
+      '  Windows:        winget install Gyan.FFmpeg',
+      '',
+      'Or point agentlapse at a binary: AGENTLAPSE_FFMPEG=/path/to/ffmpeg',
+      'No ffmpeg? `agentlapse view` writes the interactive HTML timelapse without it.',
+    ].join('\n'),
+  ) {
+    super(message);
     this.name = 'FfmpegMissingError';
   }
 }
@@ -31,6 +31,58 @@ export interface FfmpegInfo {
   path: string;
   version: string;
   encoders: { libx264: boolean; libvpxVp9: boolean; libwebpAnim: boolean; gif: boolean };
+}
+
+/** Export formats that need a specific ffmpeg encoder. */
+export type FfmpegFormat = 'mp4' | 'webm' | 'webp' | 'gif';
+
+const ENCODER_FOR: Record<FfmpegFormat, { key: keyof FfmpegInfo['encoders']; encoder: string; label: string }> = {
+  mp4: { key: 'libx264', encoder: 'libx264', label: 'MP4' },
+  webm: { key: 'libvpxVp9', encoder: 'libvpx-vp9', label: 'WebM' },
+  webp: { key: 'libwebpAnim', encoder: 'libwebp_anim', label: 'animated WebP' },
+  gif: { key: 'gif', encoder: 'gif', label: 'GIF' },
+};
+
+/**
+ * ffmpeg was found, but built without the encoder a format needs. This is
+ * not the same as ffmpeg being missing: reinstalling the same package (for
+ * example Homebrew's standard `ffmpeg`, which lacks `libwebp_anim`) will
+ * not add the encoder, so name it and say how to get a fuller build.
+ * Extends FfmpegMissingError so existing catch sites keep working.
+ */
+export class FfmpegEncoderMissingError extends FfmpegMissingError {
+  readonly encoder: string;
+  readonly format: FfmpegFormat;
+
+  constructor(format: FfmpegFormat, info: Pick<FfmpegInfo, 'path' | 'version'>) {
+    const { encoder, label } = ENCODER_FOR[format];
+    super(
+      [
+        `agentlapse export needs the ${encoder} encoder for ${label}, but the ffmpeg that was found (${info.path}, version ${info.version}) was built without it.`,
+        'Reinstalling the same ffmpeg package will not add it.',
+        '',
+        `Get a fuller ffmpeg build that includes ${encoder}, then run the command again:`,
+        '  macOS (Homebrew): brew install ffmpeg-full',
+        '                    export AGENTLAPSE_FFMPEG="$(brew --prefix ffmpeg-full)/bin/ffmpeg"',
+        '  Linux/Windows:    install a full or static ffmpeg build (for example one linked from ffmpeg.org/download.html), not a minimal build',
+        '',
+        `Verify the new build lists it: /path/to/ffmpeg -hide_banner -encoders (look for ${encoder})`,
+        'Or point agentlapse at that binary: AGENTLAPSE_FFMPEG=/path/to/ffmpeg',
+        'No suitable ffmpeg? `agentlapse view` writes the interactive HTML timelapse without it.',
+      ].join('\n'),
+    );
+    this.name = 'FfmpegEncoderMissingError';
+    this.encoder = encoder;
+    this.format = format;
+  }
+}
+
+/** Throw FfmpegEncoderMissingError for the first requested format whose encoder is missing. */
+export function assertFfmpegEncoders(info: FfmpegInfo, formats: readonly string[]): void {
+  for (const format of formats) {
+    const need = ENCODER_FOR[format as FfmpegFormat];
+    if (need && !info.encoders[need.key]) throw new FfmpegEncoderMissingError(format as FfmpegFormat, info);
+  }
 }
 
 let cached: FfmpegInfo | undefined;
