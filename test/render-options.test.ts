@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { gifArgs, gifLadder, mp4Args, webpArgs } from '../src/render/ffmpeg.js';
+import {
+  assertFfmpegEncoders,
+  FfmpegEncoderMissingError,
+  type FfmpegInfo,
+  FfmpegMissingError,
+  gifArgs,
+  gifLadder,
+  mp4Args,
+  webpArgs,
+} from '../src/render/ffmpeg.js';
 import { outputPaths, pickUiScale } from '../src/render/index.js';
 import { parseSize, resolveExportOptions, sizeFor, withSuffix } from '../src/render/options.js';
 import { formatBar } from '../src/render/progress.js';
@@ -116,6 +125,47 @@ describe('ffmpeg args', () => {
     assert.ok(a.join(' ').includes('-fflags +bitexact') && a.join(' ').includes('-map_metadata -1'));
     const g = gifArgs('/f', 30, '/o.gif', { fps: 12, width: 800, colors: 128 }).join(' ');
     assert.ok(g.includes('palettegen=max_colors=128') && g.includes('fps=12') && g.includes('scale=800:-2'));
+  });
+
+  it('names the missing encoder for every format, without claiming ffmpeg was not found', () => {
+    const info: FfmpegInfo = {
+      path: '/opt/homebrew/bin/ffmpeg',
+      version: '8.0',
+      encoders: { libx264: false, libvpxVp9: false, libwebpAnim: false, gif: false },
+    };
+    const cases = [
+      ['mp4', 'libx264', 'MP4'],
+      ['webm', 'libvpx-vp9', 'WebM'],
+      ['webp', 'libwebp_anim', 'animated WebP'],
+      ['gif', 'gif', 'GIF'],
+    ] as const;
+    for (const [format, encoder, label] of cases) {
+      assert.throws(
+        () => assertFfmpegEncoders(info, [format]),
+        (e: unknown) => {
+          assert.ok(e instanceof FfmpegEncoderMissingError, `${format}: wrong error type`);
+          assert.ok(e instanceof FfmpegMissingError, `${format}: should stay catchable as FfmpegMissingError`);
+          assert.equal(e.encoder, encoder);
+          assert.equal(e.format, format);
+          assert.match(e.message, new RegExp(`needs the ${encoder} encoder for ${label}`));
+          assert.match(e.message, /\/opt\/homebrew\/bin\/ffmpeg, version 8\.0\) was built without it/);
+          assert.match(e.message, /brew install ffmpeg-full/);
+          assert.match(e.message, /AGENTLAPSE_FFMPEG=/);
+          assert.doesNotMatch(e.message, /was not found/);
+          assert.doesNotMatch(e.message, /brew install ffmpeg(?!-full)/);
+          return true;
+        },
+      );
+    }
+    // Formats whose encoder is present (and png, which needs none) pass.
+    const full: FfmpegInfo = { ...info, encoders: { libx264: true, libvpxVp9: true, libwebpAnim: true, gif: true } };
+    assertFfmpegEncoders(full, ['mp4', 'webm', 'webp', 'gif', 'png']);
+  });
+
+  it('still says ffmpeg was not found when no ffmpeg exists at all', () => {
+    const e = new FfmpegMissingError();
+    assert.match(e.message, /needs ffmpeg, and it was not found/);
+    assert.match(e.message, /brew install ffmpeg\n/);
   });
 
   it('progress bar', () => {
