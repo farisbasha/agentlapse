@@ -136,6 +136,10 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
     io.err('agentlapse: --idle-gap expects a positive duration like 5m or 2h');
     return 2;
   }
+  if ((command === 'view' || command === 'demo') && v.theme !== undefined && v.theme !== 'dark' && v.theme !== 'light') {
+    io.err(`agentlapse: --theme: expected dark or light (got "${v.theme}")`);
+    return 2;
+  }
   const say = (s: string) => {
     if (!v.quiet) io.err(s);
   };

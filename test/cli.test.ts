@@ -167,6 +167,23 @@ test('demo writes HTML; --save-json / --from-json round trip; export reports ren
   }
 });
 
+test('view rejects an unknown --theme like export does', async () => {
+  const dir = tmp();
+  try {
+    let c = capture();
+    assert.equal(await main(['view', '--demo', '--theme', 'blue', '--out', path.join(dir, 'x.html')], c.io), 2);
+    assert.match(c.err.join('\n'), /--theme: expected dark or light \(got "blue"\)/);
+    c = capture();
+    assert.equal(await main(['--demo', '--theme', 'ligth', '--out', path.join(dir, 'y.html')], c.io), 2);
+    assert.match(c.err.join('\n'), /--theme/);
+    const html = path.join(dir, 'light.html');
+    assert.equal(await main(['view', '--demo', '-q', '--theme', 'light', '--out', html], capture().io), 0);
+    assert.ok(readFileSync(html, 'utf8').includes('agentlapse-data'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no logs + no command falls back to the demo', async () => {
   const dir = tmp();
   const prev = { c: process.env.CLAUDE_CONFIG_DIR, x: process.env.CODEX_HOME };
