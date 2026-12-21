@@ -1,7 +1,7 @@
 {
   "name": "agentlapse",
   "version": "0.2.1",
-  "description": "Watch your agents build your repo: turn local coding-agent sessions (Claude Code, Codex) and git history into a gource-style timelapse you can scrub, share and export.",
+  "description": "Visualize Claude Code and Codex sessions: a gource-style timelapse of your coding agents and git history that you can scrub in the browser or export as MP4, GIF or WebP. Local-only, zero dependencies.",
   "keywords": [
     "timelapse",
     "gource",
@@ -10,7 +10,17 @@
     "codex",
     "visualization",
     "git",
-    "cli"
+    "cli",
+    "claude",
+    "ai-agents",
+    "agent-visualization",
+    "claude-code-visualization",
+    "subagents",
+    "session-replay",
+    "gif",
+    "mp4",
+    "video",
+    "developer-tools"
   ],
   "homepage": "https://github.com/farisbasha/agentlapse#readme",
   "bugs": "https://github.com/farisbasha/agentlapse/issues",

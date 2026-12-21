@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `agentlapse export --webp`: a looping animated WebP (needs ffmpeg's `libwebp_anim` encoder) (#14).
+- `agentlapse stats --markdown`: a table of counts and active time, without paths, for PR descriptions (#13).
+- `--idle-gap TIME` sets how long idle gaps are compressed in the viewer and the export (default `20m`) (#16).
+
+### Changed
+- npm description and keywords describe what agentlapse does in the words people search for.
+
 ## [0.2.1] - 2026-12-14
 
 ### Fixed
