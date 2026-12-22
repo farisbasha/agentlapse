@@ -42,6 +42,7 @@ export async function runExport(
   values: ExportFlagValues & { quiet?: boolean; title?: string },
   io: ExportIO,
   idleGapMs?: number,
+  renderFn: typeof render = render,
 ): Promise<number> {
   let plans: ReturnType<typeof resolveExportOptions>;
   try {
@@ -56,7 +57,7 @@ export async function runExport(
     if (!values.quiet)
       io.err(`agentlapse: ${plan.formats.join(' + ')} at ${plan.width}x${plan.height}${timeline.meta.privacy.hashedPaths ? ' · paths hashed' : ''}`);
     try {
-      const res = await render({
+      const res = await renderFn({
         timeline,
         out: plan.out,
         formats: plan.formats,
