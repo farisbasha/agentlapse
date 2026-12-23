@@ -4,6 +4,7 @@ export { PathHasher } from './privacy.js';
 export { readClaude } from './readers/claude.js';
 export { readCodex } from './readers/codex.js';
 export { readDemo } from './readers/demo.js';
+export { readGemini } from './readers/gemini.js';
 export { readGit } from './readers/git.js';
 export type { RawAgent, RawEvent, ReaderContext, ReaderResult } from './readers/types.js';
 export { type RenderOptions, type RenderResult, render } from './render/index.js';

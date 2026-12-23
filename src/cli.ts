@@ -27,7 +27,7 @@ Options
   --repo DIR            Repo to visualize (default: current directory)
   --since WHEN          Start time: ISO date or relative to now (30m, 12h, 7d, 2w)
   --until WHEN          End time: ISO date or relative (--since 14d --until 7d)
-  --agents LIST         Sources to read: claude,codex,git (default: all)
+  --agents LIST         Sources to read: claude,codex,gemini,git (default: all)
   --hash-paths          Replace file and folder names with pseudonyms (default)
   --real-paths          Show real paths (only for files you keep to yourself)
   --out FILE            Output file (view: .html, export: .mp4/.gif/.webm/.webp or a directory)
@@ -160,7 +160,7 @@ export async function main(argv: string[], io: CliIO = defaultIO): Promise<numbe
       if (v.agents) {
         sources = v.agents.split(',').map((s) => s.trim()) as SourceName[];
         const bad = sources.filter((s) => !ALL_SOURCES.includes(s));
-        if (bad.length) throw new Error(`unknown --agents value(s): ${bad.join(', ')} (use claude,codex,git)`);
+        if (bad.length) throw new Error(`unknown --agents value(s): ${bad.join(', ')} (use claude,codex,gemini,git)`);
       }
       const now = Date.now();
       const since = v.since ? parseWhen(v.since, now) : undefined;

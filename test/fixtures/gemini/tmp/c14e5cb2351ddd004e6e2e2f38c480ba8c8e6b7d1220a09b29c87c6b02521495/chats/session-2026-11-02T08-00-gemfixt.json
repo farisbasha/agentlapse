@@ -1,0 +1,70 @@
+{
+  "sessionId": "gemfixture-0000-4000-8000-000000000003",
+  "projectHash": "c14e5cb2351ddd004e6e2e2f38c480ba8c8e6b7d1220a09b29c87c6b02521495",
+  "startTime": "2026-11-02T08:00:00.000Z",
+  "lastUpdated": "2026-11-02T08:01:00.000Z",
+  "messages": [
+    {
+      "id": "l1",
+      "timestamp": "2026-11-02T08:00:01.000Z",
+      "type": "user",
+      "content": "SECRET_PROMPT"
+    },
+    {
+      "id": "l2",
+      "timestamp": "2026-11-02T08:00:05.000Z",
+      "type": "gemini",
+      "content": "SECRET_RESPONSE",
+      "toolCalls": [
+        {
+          "id": "gemcall-l1",
+          "name": "read_file",
+          "args": {
+            "absolute_path": "/tmp/fixture-repo/README.md"
+          },
+          "result": [
+            {
+              "functionResponse": {
+                "id": "gemcall-l1",
+                "name": "read_file",
+                "response": {
+                  "output": "SECRET_RESULT"
+                }
+              }
+            }
+          ],
+          "status": "success",
+          "timestamp": "2026-11-02T08:00:06.000Z",
+          "displayName": "read_file",
+          "description": "SECRET_DESC",
+          "renderOutputAsMarkdown": false
+        },
+        {
+          "id": "gemcall-l2",
+          "name": "replace",
+          "args": {
+            "file_path": "/tmp/fixture-repo/README.md",
+            "old_string": "a",
+            "new_string": "a\nb\nc"
+          },
+          "result": [
+            {
+              "functionResponse": {
+                "id": "gemcall-l2",
+                "name": "replace",
+                "response": {
+                  "output": "SECRET_RESULT"
+                }
+              }
+            }
+          ],
+          "status": "success",
+          "timestamp": "2026-11-02T08:00:07.000Z",
+          "displayName": "replace",
+          "description": "SECRET_DESC",
+          "renderOutputAsMarkdown": false
+        }
+      ]
+    }
+  ]
+}

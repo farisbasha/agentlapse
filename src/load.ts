@@ -3,14 +3,15 @@ import path from 'node:path';
 import { readClaude } from './readers/claude.js';
 import { readCodex } from './readers/codex.js';
 import { DEMO_REPO, readDemo } from './readers/demo.js';
+import { readGemini } from './readers/gemini.js';
 import { gitFirstCommitTime, gitToplevel, readGit } from './readers/git.js';
 import type { ReaderContext, ReaderResult } from './readers/types.js';
 import { buildTimeline } from './timeline/build.js';
 import type { Timeline } from './timeline/schema.js';
 import { rootSpellings } from './util/paths.js';
 
-export type SourceName = 'claude' | 'codex' | 'git';
-export const ALL_SOURCES: SourceName[] = ['claude', 'codex', 'git'];
+export type SourceName = 'claude' | 'codex' | 'gemini' | 'git';
+export const ALL_SOURCES: SourceName[] = ['claude', 'codex', 'gemini', 'git'];
 
 export interface LoadOptions {
   /** Any directory inside the repo (default: process.cwd()). */
@@ -23,6 +24,7 @@ export interface LoadOptions {
   allProjects?: boolean;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
+  geminiDir?: string;
   /** Scan cache directory (the CLI uses the OS cache dir). No cache when unset. */
   cacheDir?: string;
   onProgress?: ReaderContext['onProgress'];
@@ -62,12 +64,14 @@ export async function loadRepoTimeline(opts: LoadOptions = {}): Promise<LoadResu
   if (opts.allProjects) ctx.allProjects = true;
   if (opts.claudeProjectsDir) ctx.claudeProjectsDir = opts.claudeProjectsDir;
   if (opts.codexSessionsDir) ctx.codexSessionsDir = opts.codexSessionsDir;
+  if (opts.geminiDir) ctx.geminiDir = opts.geminiDir;
   if (opts.onProgress) ctx.onProgress = opts.onProgress;
   if (opts.cacheDir) ctx.cacheDir = opts.cacheDir;
 
   const results: ReaderResult[] = [];
   if (sources.includes('claude')) results.push(await readClaude(ctx));
   if (sources.includes('codex')) results.push(await readCodex(ctx));
+  if (sources.includes('gemini')) results.push(await readGemini(ctx));
   if (sources.includes('git')) {
     const gitOpts: { since?: number; until?: number } = {};
     if (opts.since !== undefined) gitOpts.since = opts.since;

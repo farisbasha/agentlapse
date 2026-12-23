@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, reader fixes, new readers and renderer improvem
 
 ## Ground rules
 
-- **Never attach real session logs** (`~/.claude`, `~/.codex`) to issues, PRs or test fixtures. They contain your prompts and code. Describe the *shape* of the lines (field names, types), or write a small synthetic fixture by hand.
+- **Never attach real session logs** (`~/.claude`, `~/.codex`, `~/.gemini`) to issues, PRs or test fixtures. They contain your prompts and code. Describe the *shape* of the lines (field names, types), or write a small synthetic fixture by hand.
 - **Privacy is a feature.** A Timeline must never contain prompt text, model output, file contents, command text, commit messages, emails, branch names, absolute paths or real session ids. `assertTimeline()` and the reader tests check this. New fields need the same care.
 - **No runtime dependencies.** agentlapse runs with `npx` on Node 20+ using only Node built-ins. Dev dependencies are fine when they earn their place.
 
@@ -25,7 +25,7 @@ The export tests need ffmpeg and a Chrome-family browser. They are skipped autom
 
 | Path | What |
 |---|---|
-| `src/readers/` | One file per source (`claude.ts`, `codex.ts`, `git.ts`, `demo.ts`) emitting raw events |
+| `src/readers/` | One file per source (`claude.ts`, `codex.ts`, `gemini.ts`, `git.ts`, `demo.ts`) emitting raw events |
 | `src/timeline/` | `schema.ts` (the contract) and `build.ts` (merge, privacy, stats) |
 | `assets/viewer.{html,js}` | The offline viewer. Its frame is a pure function of playback position |
 | `src/render/` | Export: frame schedule, headless Chrome driver, ffmpeg encoding, title/end cards |

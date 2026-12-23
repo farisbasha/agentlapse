@@ -5,7 +5,7 @@
 ## Pipeline
 
 ```
-readers (claude | codex | git | demo)  ->  RawEvent[]  ->  buildTimeline()  ->  Timeline (JSON)
+readers (claude | codex | gemini | git | demo)  ->  RawEvent[]  ->  buildTimeline()  ->  Timeline (JSON)
                                                               |  privacy: hash paths, drop ids
                                    +--------------------------+---------------------------+
                                    v                          v                           v
@@ -21,7 +21,7 @@ readers (claude | codex | git | demo)  ->  RawEvent[]  ->  buildTimeline()  ->  
 | Entity | Fields |
 |---|---|
 | `TimelineEvent` | `t` (epoch ms), `agent`, `kind` (`read`, `edit`, `create`, `delete`, `bash`, `commit`), `path?`, `add?`, `del?`, `commit?`, `change?` (`A`/`M`/`D`) |
-| `Agent` | `id` (opaque, e.g. `claude-1.2`), `source` (`claude`, `codex`, `git`, `demo`), `role` (`session`, `subagent`, `human`), `label`, `parent?`, `type?`, `color`, `first`, `last`, `events` |
+| `Agent` | `id` (opaque, e.g. `claude-1.2`), `source` (`claude`, `codex`, `gemini`, `git`, `demo`), `role` (`session`, `subagent`, `human`), `label`, `parent?`, `type?`, `color`, `first`, `last`, `events` |
 | `FileEntry` | `path`, `ext`, `first`, `created?`, `deleted?`, `touches` |
 | `TimelineMeta` | `schema: 1`, `generator`, `repo`, `start`, `end`, `sources`, `privacy.hashedPaths`, `demo` |
 | `TimelineStats` | counts, `byKind`, `linesAdded`, `linesDeleted`, `durationMs`, `activeMs` |
@@ -82,6 +82,25 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
   - A subagent whose parent never touched the repo is promoted to a top-level agent.
   - Child and forked rollouts may start with history inherited from the parent. So files are read oldest first, and tool calls are deduped by `call_id` across files.
 
+### Gemini CLI: from source, not yet checked against real logs
+Sources: `google-gemini/gemini-cli` at commit `2c4e541ce7e0b0b01800f46a6c64c35a4c316979` (main, 2026-12-22, after release v0.74.1), plus spot checks of release tags. Files: `packages/core/src/services/chatRecordingService.ts` and `chatRecordingTypes.ts` (record shapes, file names, JSONL appends), `packages/core/src/config/storage.ts` and `projectRegistry.ts` (directories, project identifier), `packages/core/src/utils/paths.ts` (`getProjectHash`, `GEMINI_CLI_HOME`), `packages/core/src/tools/definitions/base-declarations.ts` (tool names and parameter names). No real session was used; the fixture in `test/fixtures/gemini` is hand-made.
+- Location: `<gemini>/tmp/<project>/chats/`, where `<gemini>` is `$GEMINI_CLI_HOME/.gemini` or `~/.gemini`. (`docs/cli/session-management.md` still says `<project_hash>`; the code below is what runs. Under macOS Seatbelt the runtime dir moves to `~/.cache/.gemini`; not read.)
+  - `<project>` is `sha256(projectRoot)` in hex up to v0.28. From v0.30 it is a short slug (the folder name, lowercased and dashed, with `-1`, `-2` on collisions) registered in `<gemini>/projects.json`, and the dir holds a `.project_root` file with the absolute path. Old hash dirs are migrated to the slug. Every record's `projectHash` is still `sha256(projectRoot)`. The project root is the directory Gemini was started in, not the git toplevel.
+  - agentlapse matches a dir when its `.project_root` is the repo, inside it, or above it (a session started in `~` can edit a repo below), or when the dir name or the records' `projectHash` equals the sha256 of the repo or one of its ancestors. `--all-projects` takes every dir.
+- Files: `session-<YYYY-MM-DDTHH-MM>-<first 8 of sessionId>.jsonl` (v0.33 and later) or `.json` (up to v0.32, one `ConversationRecord`; also read when a leftover next to its migrated `.jsonl`). Subagent sessions are `chats/<parentSessionId>/<sessionId>.jsonl` with `kind: "subagent"` and `subagentMetadata {agentName, parentSessionId}`.
+- JSONL lines: a metadata record `{sessionId, projectHash, startTime, lastUpdated, kind?}`, message records `{id, timestamp, type: user|gemini|info|error|warning, content, toolCalls?}`, and `{$set}`, `{$patch}` and `{$rewindTo}` updates. A message written again with the same `id` replaces the earlier one, so tool calls are keyed by `toolCalls[].id` and the last record wins. `$rewindTo` is ignored: the edits already happened.
+- Tool calls are `toolCalls[] {id, name, args, status, timestamp}` in `gemini` messages. Calls with `status` `error` or `cancelled` are dropped. Mapping:
+  - `read_file {file_path}` (`absolute_path` up to v0.13) is `read`.
+  - `write_file {file_path, content}` is `create` (+ lines). Like Claude's `Write`, an overwrite is also `create`; the timeline builder turns a create of a known file into an edit.
+  - `replace {file_path, old_string, new_string}` is `edit` with `+`/`-` line counts; an empty `old_string` is a `create`.
+  - `read_many_files {include}` gives a `read` for each entry that is a plain file path (globs are skipped).
+  - `run_shell_command {command, dir_path?}` gives `delete` for simple `rm`/`git rm` targets, otherwise `bash` when it runs inside the repo or names its root. `dir_path` is relative to the project root.
+  - `glob`, `grep_search`, `list_directory`, `web_*`, MCP tools and the rest carry no single file, so they are ignored.
+- Subagents link to the parent through `subagentMetadata.parentSessionId`. `agentName` is the type; `codebase_investigator`, `cli_help` and `generalist` are built in, other names are custom and hidden in hashed mode. A parent that never touched the repo is added as an empty session.
+- Never read: `content`, `displayContent`, `thoughts`, `result`, `resultDisplay`, `summary`, `memoryScratchpad`, `subagentMetadata.objective`. User lines are skipped before parsing.
+- Timestamps are ISO strings (`toolCalls[].timestamp`, else the message's). Event times come from there, not from file mtimes.
+- Versions: `.json` sessions in hash dirs were read in the source at v0.8.0 to v0.28.0, slug dirs appear at v0.30.0, and `.jsonl` at v0.33.0 (not in v0.32.0); the layout above is the current main. Tags were compared only at the points named, and releases before v0.8.0 were not looked at. The `.json` parser expects the same record shape as the JSONL metadata and messages (`messages[]` inside one object).
+
 ### git
 - `git log --reverse --no-renames --numstat --summary --format=...` gives one `commit` event per file, with `add`/`del` and `change` (A/M/D).
 - Author time is used.
@@ -113,7 +132,7 @@ Every path is repo-relative POSIX. A `commit` event is emitted once per file per
 
 ```
 agentlapse [view|export|stats|demo] [--repo DIR] [--since DATE] [--until DATE]
-           [--agents claude,codex,git] [--hash-paths|--real-paths] [--out FILE]
+           [--agents claude,codex,gemini,git] [--hash-paths|--real-paths] [--out FILE]
            [--open] [--theme dark|light] [--json] [--all-projects]
 ```
 
