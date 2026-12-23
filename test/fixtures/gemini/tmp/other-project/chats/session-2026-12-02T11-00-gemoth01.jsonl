@@ -1,0 +1,2 @@
+{"sessionId": "gemfixture-other", "projectHash": "0000000000000000000000000000000000000000000000000000000000000000"}
+{"id": "o1", "timestamp": "2026-12-02T10:02:00.000Z", "type": "gemini", "content": "", "toolCalls": [{"id": "gemcall-o1", "name": "read_file", "args": {"file_path": "/srv/other/a.ts"}, "result": [{"functionResponse": {"id": "gemcall-o1", "name": "read_file", "response": {"output": "SECRET_RESULT"}}}], "status": "success", "timestamp": "2026-12-02T10:02:01.000Z", "displayName": "read_file", "description": "SECRET_DESC", "renderOutputAsMarkdown": false}]}

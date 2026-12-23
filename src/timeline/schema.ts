@@ -1,7 +1,7 @@
 /**
  * agentlapse Timeline — the normalized, privacy-safe data model.
  *
- * Every reader (Claude Code, Codex, git, demo) produces events in this shape;
+ * Every reader (Claude Code, Codex, Gemini CLI, git, demo) produces events in this shape;
  * every consumer (HTML viewer, video renderer, stats) reads only this shape.
  *
  * Privacy contract (enforced by the readers, re-checked by `assertTimeline`):
@@ -28,9 +28,9 @@ export type EventKind =
 export const EVENT_KINDS: readonly EventKind[] = ['read', 'edit', 'create', 'delete', 'bash', 'commit'];
 
 /** Where an agent's activity was read from. */
-export type AgentSource = 'claude' | 'codex' | 'git' | 'demo';
+export type AgentSource = 'claude' | 'codex' | 'gemini' | 'git' | 'demo';
 
-export const AGENT_SOURCES: readonly AgentSource[] = ['claude', 'codex', 'git', 'demo'];
+export const AGENT_SOURCES: readonly AgentSource[] = ['claude', 'codex', 'gemini', 'git', 'demo'];
 
 /** session = a top-level agent session; subagent = spawned by another agent; human = git author. */
 export type AgentRole = 'session' | 'subagent' | 'human';

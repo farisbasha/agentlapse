@@ -47,9 +47,11 @@ export interface ReaderContext {
   allProjects?: boolean;
   /** Override log locations (tests, unusual setups). */
   /** Called while scanning (files done / total) so CLIs can show progress. */
-  onProgress?: (source: 'claude' | 'codex', done: number, total: number) => void;
+  onProgress?: (source: 'claude' | 'codex' | 'gemini', done: number, total: number) => void;
   claudeProjectsDir?: string;
   codexSessionsDir?: string;
+  /** Gemini CLI state dir (default `$GEMINI_CLI_HOME/.gemini` or `~/.gemini`); sessions are under `tmp/`. */
+  geminiDir?: string;
   /** Directory for the scan cache (see scan-cache.ts). No cache when unset. */
   cacheDir?: string;
 }

@@ -18,4 +18,10 @@ export const SECRETS = [
   'afixture0000000001',
   'toolu_fx',
   'call_fx',
+  'SECRET_RESULT',
+  'SECRET_THOUGHT',
+  'SECRET_DESC',
+  'SECRET_SUMMARY',
+  'gemfixture',
+  'gemcall',
 ];

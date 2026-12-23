@@ -30,7 +30,7 @@ export interface BuildOptions {
 /** Gaps longer than this are not counted as active time. */
 export const ACTIVE_GAP_MS = 15 * 60 * 1000;
 
-const LABEL: Record<AgentSource, string> = { claude: 'Claude', codex: 'Codex', git: 'Human', demo: 'Agent' };
+const LABEL: Record<AgentSource, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', git: 'Human', demo: 'Agent' };
 
 /** Merge reader results into one validated, privacy-safe Timeline. */
 export function buildTimeline(results: ReaderResult[], opts: BuildOptions = {}): Timeline {

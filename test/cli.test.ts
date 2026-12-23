@@ -186,9 +186,10 @@ test('view rejects an unknown --theme like export does', async () => {
 
 test('no logs + no command falls back to the demo', async () => {
   const dir = tmp();
-  const prev = { c: process.env.CLAUDE_CONFIG_DIR, x: process.env.CODEX_HOME };
+  const prev = { c: process.env.CLAUDE_CONFIG_DIR, x: process.env.CODEX_HOME, g: process.env.GEMINI_CLI_HOME };
   process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'claude');
   process.env.CODEX_HOME = path.join(dir, 'codex');
+  process.env.GEMINI_CLI_HOME = path.join(dir, 'gemini');
   try {
     const c = capture();
     const out = path.join(dir, 'x.html');
@@ -202,6 +203,8 @@ test('no logs + no command falls back to the demo', async () => {
     else process.env.CLAUDE_CONFIG_DIR = prev.c;
     if (prev.x === undefined) delete process.env.CODEX_HOME;
     else process.env.CODEX_HOME = prev.x;
+    if (prev.g === undefined) delete process.env.GEMINI_CLI_HOME;
+    else process.env.GEMINI_CLI_HOME = prev.g;
     rmSync(dir, { recursive: true, force: true });
   }
 });

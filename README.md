@@ -8,7 +8,7 @@
 <p align="center"><b>Watch your agents build your repo.</b></p>
 
 <p align="center">
-  One command turns your local coding-agent sessions (Claude Code, Codex) and git history into a gource-style timelapse: a living file tree where every agent and subagent is an orb that lights up the files it reads, edits and creates. Scrub it in your browser, or export an MP4 or GIF to share.
+  One command turns your local coding-agent sessions (Claude Code, Codex, Gemini CLI) and git history into a gource-style timelapse: a living file tree where every agent and subagent is an orb that lights up the files it reads, edits and creates. Scrub it in your browser, or export an MP4 or GIF to share.
 </p>
 
 <p align="center">
@@ -52,11 +52,12 @@ Everything is read locally, from files that are already on your machine.
 |---|---|---|
 | Claude Code | `~/.claude/projects/**/*.jsonl`, including subagent transcripts | Tool calls on files (`Read`, `Edit`, `Write`, `Grep`/`Glob` with a path, `rm` in `Bash`), their timestamps, the session/subagent they belong to, and `+`/`-` line counts |
 | Codex CLI | `~/.codex/sessions/**/rollout-*.jsonl` | Shell commands as events, files it read, and `apply_patch` adds/edits/deletes with line counts |
+| Gemini CLI | `~/.gemini/tmp/<project>/chats/session-*.jsonl` (older versions: `.json`), plus subagent sessions in `chats/<session>/` | Tool calls on files (`read_file`, `write_file`, `replace`, `read_many_files` with plain paths, `rm` in `run_shell_command`), their timestamps, and `+`/`-` line counts. Honors `GEMINI_CLI_HOME` |
 | git | the repo you run it in | One event per file per commit, with line counts and A/M/D status. Authors become "Human 1, 2, …" |
 
 Only events whose files are inside the current repo are kept. Claude Code worktrees under `.claude/worktrees/` are folded back into the repo.
 
-Honest status: the Claude Code reader and the Codex shell/read parsing are checked against real logs. `MultiEdit`, `NotebookEdit`, Codex `apply_patch` and Codex subagent sessions (linked to their parent through `parent_thread_id`) follow the documented formats and the Codex source. They are tested with hand-made fixtures, because no real samples were available. If something looks off with your logs, please [open an issue](https://github.com/farisbasha/agentlapse/issues/new/choose) with the shape (never the content) of the lines involved.
+Honest status: the Claude Code reader and the Codex shell/read parsing are checked against real logs. The Gemini CLI reader follows the storage format in Gemini CLI's public source (checked up to v0.74.1) and is tested with a hand-made fixture only; the supported versions are listed in [DESIGN.md](DESIGN.md#gemini-cli-from-source-not-yet-checked-against-real-logs). `MultiEdit`, `NotebookEdit`, Codex `apply_patch` and Codex subagent sessions (linked to their parent through `parent_thread_id`) follow the documented formats and the Codex source. They are tested with hand-made fixtures, because no real samples were available. If something looks off with your logs, please [open an issue](https://github.com/farisbasha/agentlapse/issues/new/choose) with the shape (never the content) of the lines involved.
 
 ## Privacy
 
@@ -65,7 +66,7 @@ agentlapse is built so that its output is safe to post.
 - **Local only.** No network calls, no telemetry, no account. The HTML file works offline and has no CDN links.
 - **No prompt text, ever.** Prompts, model responses, file contents, shell command text, commit messages, emails and branch names are never stored in the timeline. The readers parse edits in memory only to count `+`/`-` lines, then drop the text.
 - **Hashed paths by default.** Every file and folder name in what agentlapse writes (HTML, video, GIF, JSON) is replaced with a pronounceable pseudonym. The extension is kept so languages keep their colours. The salt is random per run, so names can't be reversed with a dictionary. Pass `--real-paths` only for files you keep to yourself.
-- **Opaque agent ids.** Real session ids never appear. Agents are renumbered `Claude 1`, `Codex 2`, and so on, and git authors become `Human 1`.
+- **Opaque agent ids.** Real session ids never appear. Agents are renumbered `Claude 1`, `Codex 2`, `Gemini 3`, and so on, and git authors become `Human 1`.
 - **Scan cache, offsets only.** To make repeat runs fast, agentlapse keeps one small file per repo in your OS cache dir (`~/Library/Caches/agentlapse`, `~/.cache/agentlapse` or `%LOCALAPPDATA%\agentlapse\Cache`). It holds file sizes, timestamps and byte offsets, never paths, ids or log content. Delete it any time, or pass `--no-cache`.
 - **Your logs, your repo.** agentlapse only reads your own local logs. The launch GIF above is synthetic.
 
@@ -122,7 +123,7 @@ Reading and privacy:
 | `--repo DIR` | Repo to visualize (default: the current directory) |
 | `--idle-gap TIME` | Compress long idle gaps in the viewer and export (default `20m`) |
 | `--since WHEN`, `--until WHEN` | ISO date or relative to now: `30m`, `12h`, `7d`, `2w` |
-| `--agents LIST` | Sources to read: `claude,codex,git` (default: all) |
+| `--agents LIST` | Sources to read: `claude,codex,gemini,git` (default: all) |
 | `--hash-paths` / `--real-paths` | Pseudonymous paths (default) or real ones |
 | `--all-projects` | Scan every Claude Code project dir, for repos edited from sessions started elsewhere |
 | `--demo` | Use the synthetic dataset |
@@ -181,4 +182,4 @@ Bug reports, reader improvements and new readers are very welcome. See [CONTRIBU
 
 [MIT](LICENSE)
 
-agentlapse is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Anthropic or OpenAI. Claude Code and Codex are trademarks of their respective owners and are named only to describe which log formats agentlapse can read.
+agentlapse is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Anthropic, OpenAI or Google. Claude Code, Codex and Gemini CLI are trademarks of their respective owners and are named only to describe which log formats agentlapse can read.

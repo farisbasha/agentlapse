@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Gemini CLI reader (`--agents gemini`, on by default): reads `~/.gemini/tmp/<project>/chats/` (`.jsonl` from Gemini CLI v0.33, `.json` before; `GEMINI_CLI_HOME` honored), including subagent sessions linked to their parent. File reads, `write_file`, `replace` (with line counts) and `rm` in `run_shell_command` become events. Built from the public source; no real sessions were available, so it is tested with a hand-made fixture (#21).
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
